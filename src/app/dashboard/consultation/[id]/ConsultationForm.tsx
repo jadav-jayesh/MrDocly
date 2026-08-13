@@ -69,7 +69,7 @@ export function ConsultationForm({
   });
 
   return (
-    <form className="mx-auto max-w-4xl space-y-5 pb-10">
+    <form className="mx-auto max-w-5xl space-y-5 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-semibold text-[1.375rem] text-ink">{appointment.patientName}</h1>

@@ -33,7 +33,7 @@ export default async function ProfilePage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <div className="mb-5">
         <h1 className="font-semibold text-[1.375rem] text-ink">Profile</h1>
         <p className="text-[13.5px] text-ink-muted">
@@ -61,6 +61,7 @@ export default async function ProfilePage() {
         createdAt={doctor.createdAt.toISOString()}
         rating={doctor.rating}
         reviewCount={doctor.reviewCount}
+        photoUrl={doctor.photoUrl}
       />
     </div>
   );

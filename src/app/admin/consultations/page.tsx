@@ -19,7 +19,7 @@ export default async function ConsultationsOversightPage({
   const consultations = await getConsultations(status);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">Consultations</h1>
         <p className="text-[13.5px] text-ink-muted">

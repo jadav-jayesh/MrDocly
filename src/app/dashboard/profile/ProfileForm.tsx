@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTransition } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,10 +15,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Camera,
 } from "lucide-react";
 import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput } from "@/lib/validation/profile";
 import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 import { updateProfileAction } from "@/lib/actions/profile";
+import { updateProfilePhotoAction } from "@/lib/actions/photo";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, Select, Textarea, FieldLabel, FieldError } from "@/components/ui/Field";
@@ -96,6 +98,7 @@ export function ProfileForm({
   createdAt,
   rating,
   reviewCount,
+  photoUrl,
 }: {
   defaultValues: ProfileInput;
   verificationStatus: string;
@@ -104,9 +107,41 @@ export function ProfileForm({
   createdAt: string;
   rating: number | null;
   reviewCount: number;
+  photoUrl: string | null;
 }) {
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
+
+  const [photo, setPhoto] = useState(photoUrl);
+  const [isPhotoPending, startPhotoTransition] = useTransition();
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const onPhotoSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file later
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      push({ title: "Unsupported file", description: "Use a JPEG, PNG, or WEBP image.", variant: "error" });
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      push({ title: "Image too large", description: "Max size is 3MB.", variant: "error" });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.set("photo", file);
+    startPhotoTransition(async () => {
+      const result = await updateProfilePhotoAction(formData);
+      if (result.success) {
+        setPhoto(result.photoUrl);
+        push({ title: "Photo updated", variant: "success" });
+      } else {
+        push({ title: "Couldn't update photo", description: result.error, variant: "error" });
+      }
+    });
+  };
 
   const {
     register,
@@ -190,6 +225,38 @@ export function ProfileForm({
             </div>
           ) : null}
           <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2 flex items-center gap-4">
+              <div className="relative size-16 shrink-0">
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- locally-uploaded file under public/, not worth next/image's config for this
+                  <img src={photo} alt="" className="size-16 rounded-full object-cover" />
+                ) : (
+                  <div className="grid size-16 place-items-center rounded-full bg-brand-soft text-[18px] font-bold text-brand">
+                    {initials(watch("name") || "Dr")}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={isPhotoPending}
+                  aria-label="Change profile photo"
+                  className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border border-border bg-surface text-ink-soft shadow-[var(--shadow-soft)] hover:bg-surface-sunken disabled:opacity-60"
+                >
+                  <Camera className="size-3.5" aria-hidden />
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={onPhotoSelected}
+                />
+              </div>
+              <div>
+                <p className="text-[13.5px] font-medium text-ink">Profile photo</p>
+                <p className="text-[12.5px] text-ink-muted">{isPhotoPending ? "Uploading…" : "JPEG, PNG, or WEBP, up to 3MB."}</p>
+              </div>
+            </div>
             <div>
               <FieldLabel htmlFor="name">Full name</FieldLabel>
               <Input id="name" aria-invalid={!!errors.name} {...register("name")} />
@@ -418,9 +485,14 @@ export function ProfileForm({
         <Card className="overflow-hidden p-5">
           <p className="mb-3 text-[13px] font-semibold text-ink-soft">Patient-facing preview</p>
           <div className="flex items-start gap-3">
-            <div className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-[15px] font-bold text-brand">
-              {initials(values.name || "Dr")}
-            </div>
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- locally-uploaded file under public/, not worth next/image's config for this
+              <img src={photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+            ) : (
+              <div className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-[15px] font-bold text-brand">
+                {initials(values.name || "Dr")}
+              </div>
+            )}
             <div className="min-w-0">
               <p className="truncate text-[14.5px] font-semibold text-ink">{values.name || "Your name"}</p>
               <p className="truncate text-[12.5px] text-ink-muted">{values.specialty}</p>

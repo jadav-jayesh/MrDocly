@@ -38,7 +38,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
   const languages = parseJsonArray(doctor.languages);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-4xl space-y-5">
       <Link
         href="/admin/users"
         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink"

@@ -16,7 +16,7 @@ export default async function PatientsPage({
   const appointments = await getTodaysPatients(user.doctorId, status);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">Today&apos;s Patients</h1>
         <p className="text-[13.5px] text-ink-muted">

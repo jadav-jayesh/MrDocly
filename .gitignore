@@ -9,6 +9,7 @@ dist
 prisma/dev.db
 prisma/dev.db-journal
 whatsapp-flow/keys/*.pem
+public/uploads/
 test-results
 playwright-report
 .DS_Store

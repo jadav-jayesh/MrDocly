@@ -22,7 +22,7 @@ export default async function AdminOverviewPage() {
   const [stats, recentEvents] = await Promise.all([getOverviewStats(), getRecentAuditEvents()]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-semibold text-[1.375rem] text-ink">Overview</h1>
