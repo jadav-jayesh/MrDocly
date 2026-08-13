@@ -131,20 +131,19 @@ model Doctor {
 
 /// A one-off change to a SPECIFIC calendar date, layered on top of the
 /// doctor's normal recurring weekly `availability` — e.g. blocking a single
-/// day off, or opening different hours just for one date. Takes priority
-/// over the weekly pattern for that date wherever slots are computed (see
-/// src/lib/slots.ts). `isClosed: true` means no slots at all that day,
-/// regardless of `start`/`end`. No row for a date = fall back to the normal
-/// weekly pattern.
+/// day off, or opening different (possibly multiple) sessions just for one
+/// date. Takes priority over the weekly pattern for that date wherever
+/// slots are computed (see src/lib/slots.ts). `sessionsJson: "[]"` means no
+/// slots at all that day. No row for a date = fall back to the normal
+/// weekly pattern. Same JSON shape as one day's `sessions` in
+/// `Doctor.availability` — an array of { start, end, maxPatients }.
 model DoctorAvailabilityOverride {
   id       String @id @default(cuid())
   doctorId String
   doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
-  date     String // "YYYY-MM-DD", doctor's local calendar date
-  isClosed Boolean @default(false)
-  start    String?
-  end      String?
+  date         String // "YYYY-MM-DD", doctor's local calendar date
+  sessionsJson String @default("[]")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

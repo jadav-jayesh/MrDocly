@@ -3,8 +3,7 @@ import { db } from "@/lib/db";
 import { env } from "@/env";
 import { sendWhatsAppText, sendWhatsAppButtons, sendWhatsAppFlow, sendWhatsAppCtaUrl, sendTypingIndicator, verifyWebhookSignature } from "@/lib/whatsapp-api";
 import { guessGenderFromName } from "@/lib/gender-from-name";
-import { isSlotConflictError } from "@/lib/slot-conflict";
-import { findSlotMinutesForScheduledAt } from "@/lib/slots";
+import { findSessionForScheduledAt } from "@/lib/slots";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
 import { initiateRefundIfPaid } from "@/lib/refunds";
@@ -30,6 +29,20 @@ function appUrl(): string {
 // How long a WhatsApp Flow booking's slot is held while waiting for PhonePe
 // payment before the payment-status sweep (src/lib/payments.ts) releases it.
 const PAYMENT_HOLD_MINUTES = 10;
+
+// Mirrors src/lib/slots.ts's own ACTIVE_STATUSES — appointments that
+// genuinely occupy a slot's capacity.
+const ACTIVE_STATUSES = ["requested", "confirmed", "in_consultation", "payment_pending"];
+
+/**
+ * Thrown (and caught) inside the booking/reschedule transactions below to
+ * roll back a create/update that would exceed a slot's maxPatients — the
+ * DB no longer enforces this itself (see the dropped
+ * Appointment_doctorId_scheduledFor_active_key index), since more than one
+ * active appointment at the same doctor+time is now a valid, capacity-
+ * limited state rather than always a conflict.
+ */
+class SlotFullError extends Error {}
 
 /** Meta's one-time webhook verification handshake (Developer Console "Verify and Save"). */
 export async function GET(request: Request) {
@@ -409,36 +422,56 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
   const needsPayment = alreadyPaidAmountPaise == null && doctor.consultationFee > 0 && isPhonePeConfigured();
   const holdExpiresAt = needsPayment ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) : null;
 
+  const session = await findSessionForScheduledAt(doctor.id, scheduledFor);
+  if (!session) {
+    await sendWhatsAppText(
+      patientPhone,
+      `Sorry — that time is no longer available with ${doctor.user.name}. Please message us again to pick a different time.`
+    ).catch((sendErr) => console.error("Failed to send unavailable-slot text:", sendErr));
+    return;
+  }
+
   let appointment;
   try {
-    appointment = await db.appointment.create({
-      data: {
-        doctorId: doctor.id,
-        patientPhone,
-        patientName,
-        patientAge: patientAgeRaw != null && !Number.isNaN(patientAgeRaw) ? patientAgeRaw : null,
-        patientGender,
-        chiefComplaint: symptoms,
-        patientLocation,
-        scheduledFor,
-        slotMinutes: await findSlotMinutesForScheduledAt(doctor.id, scheduledFor),
-        tokenNumber: 0, // recomputed by confirmFlowBooking below
-        fee: doctor.consultationFee,
-        source: "whatsapp",
-        status: needsPayment ? "payment_pending" : "confirmed",
-        ...(needsPayment
-          ? { paymentStatus: "pending", paymentHoldExpiresAt: holdExpiresAt }
-          : alreadyPaidAmountPaise != null
-            ? { paymentStatus: "paid", paymentAmountPaise: alreadyPaidAmountPaise, paymentCompletedAt: new Date() }
-            : {}),
-      },
+    appointment = await db.$transaction(async (tx) => {
+      // Count + create inside the same transaction — the DB no longer has a
+      // unique index to catch a race here (dropped alongside single-patient
+      // exclusivity), so this recount is what actually prevents overbooking
+      // a capacity-limited slot.
+      const activeCount = await tx.appointment.count({
+        where: { doctorId: doctor.id, scheduledFor, status: { in: ACTIVE_STATUSES } },
+      });
+      if (activeCount >= session.maxPatients) throw new SlotFullError();
+
+      return tx.appointment.create({
+        data: {
+          doctorId: doctor.id,
+          patientPhone,
+          patientName,
+          patientAge: patientAgeRaw != null && !Number.isNaN(patientAgeRaw) ? patientAgeRaw : null,
+          patientGender,
+          chiefComplaint: symptoms,
+          patientLocation,
+          scheduledFor,
+          slotMinutes: session.slotMinutes,
+          tokenNumber: 0, // recomputed by confirmFlowBooking below
+          fee: doctor.consultationFee,
+          source: "whatsapp",
+          status: needsPayment ? "payment_pending" : "confirmed",
+          ...(needsPayment
+            ? { paymentStatus: "pending", paymentHoldExpiresAt: holdExpiresAt }
+            : alreadyPaidAmountPaise != null
+              ? { paymentStatus: "paid", paymentAmountPaise: alreadyPaidAmountPaise, paymentCompletedAt: new Date() }
+              : {}),
+        },
+      });
     });
   } catch (err) {
-    if (isSlotConflictError(err)) {
+    if (err instanceof SlotFullError) {
       await sendWhatsAppText(
         patientPhone,
-        `Sorry — that time slot with ${doctor.user.name} was just booked by someone else. Please message us again to pick a different time.`
-      ).catch((sendErr) => console.error("Failed to send slot-conflict text:", sendErr));
+        `Sorry — that time slot with ${doctor.user.name} just filled up. Please message us again to pick a different time.`
+      ).catch((sendErr) => console.error("Failed to send slot-full text:", sendErr));
       return;
     }
     throw err;
@@ -564,34 +597,50 @@ async function handleRescheduleCompletion(patientPhone: string, data: Record<str
     (appointment.status === "cancelled" && (appointment.paymentStatus === "failed" || appointment.paymentStatus === "pending" || wasRefunded));
 
   const scheduledFor = new Date(newSlotIso);
+  const session = await findSessionForScheduledAt(appointment.doctor.id, scheduledFor);
+  if (!session) {
+    await sendWhatsAppText(
+      patientPhone,
+      `Sorry — that time is no longer available with ${appointment.doctor.user.name}. Please message us again to pick a different time.`
+    ).catch((sendErr) => console.error("Failed to send unavailable-slot text:", sendErr));
+    return;
+  }
+
   let updated;
   try {
-    updated = await db.appointment.update({
-      where: { id: appointmentId },
-      data: {
-        status: wasUnpaidHold ? "payment_pending" : "confirmed",
-        scheduledFor,
-        slotMinutes: await findSlotMinutesForScheduledAt(appointment.doctor.id, scheduledFor),
-        ...(wasRefunded
-          ? {
-              paymentStatus: null,
-              refundStatus: null,
-              refundAmountPaise: null,
-              phonepeRefundId: null,
-              refundInitiatedAt: null,
-              refundCompletedAt: null,
-              refundFailureReason: null,
-            }
-          : {}),
-        ...(wasUnpaidHold ? { paymentHoldExpiresAt: new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) } : {}),
-      },
+    updated = await db.$transaction(async (tx) => {
+      const activeCount = await tx.appointment.count({
+        where: { doctorId: appointment.doctor.id, scheduledFor, status: { in: ACTIVE_STATUSES }, id: { not: appointmentId } },
+      });
+      if (activeCount >= session.maxPatients) throw new SlotFullError();
+
+      return tx.appointment.update({
+        where: { id: appointmentId },
+        data: {
+          status: wasUnpaidHold ? "payment_pending" : "confirmed",
+          scheduledFor,
+          slotMinutes: session.slotMinutes,
+          ...(wasRefunded
+            ? {
+                paymentStatus: null,
+                refundStatus: null,
+                refundAmountPaise: null,
+                phonepeRefundId: null,
+                refundInitiatedAt: null,
+                refundCompletedAt: null,
+                refundFailureReason: null,
+              }
+            : {}),
+          ...(wasUnpaidHold ? { paymentHoldExpiresAt: new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) } : {}),
+        },
+      });
     });
   } catch (err) {
-    if (isSlotConflictError(err)) {
+    if (err instanceof SlotFullError) {
       await sendWhatsAppText(
         patientPhone,
-        `Sorry — that time slot with ${appointment.doctor.user.name} was just booked by someone else. Please message us again to pick a different time.`
-      ).catch((sendErr) => console.error("Failed to send slot-conflict text:", sendErr));
+        `Sorry — that time slot with ${appointment.doctor.user.name} just filled up. Please message us again to pick a different time.`
+      ).catch((sendErr) => console.error("Failed to send slot-full text:", sendErr));
       return;
     }
     throw err;

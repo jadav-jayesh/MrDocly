@@ -1,4 +1,4 @@
-import { DAYS, DAY_LABELS } from "@/lib/validation/profile";
+import { DAYS, DAY_LABELS, normalizeDayAvailability, type DayAvailability } from "@/lib/validation/profile";
 
 /**
  * Turning a doctor's stored weekly hours into "the next time a patient can
@@ -20,7 +20,6 @@ import { DAYS, DAY_LABELS } from "@/lib/validation/profile";
  */
 
 type DayKey = (typeof DAYS)[number];
-type DayHours = { enabled: boolean; start: string; end: string };
 
 export type NextSlot = {
   /** ISO 8601, so a consumer can reformat in its own locale/timezone. */
@@ -59,11 +58,12 @@ function minutesOfDay(time: unknown): number | null {
   return hours * 60 + minutes;
 }
 
-function parseWeek(raw: string): Partial<Record<DayKey, DayHours>> {
+function parseWeek(raw: string): Partial<Record<DayKey, DayAvailability>> {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as Partial<Record<DayKey, DayHours>>;
+    const record = parsed as Record<string, unknown>;
+    return Object.fromEntries(DAYS.map((d) => [d, normalizeDayAvailability(record[d])]));
   } catch {
     return {};
   }
@@ -103,19 +103,27 @@ export function nextAvailableSlot(availabilityJson: string, now: Date = new Date
     date.setDate(date.getDate() + dayOffset);
     date.setHours(0, 0, 0, 0);
 
-    const hours = week[dayKeyOf(date)];
-    if (!hours?.enabled) continue;
+    const day = week[dayKeyOf(date)];
+    if (!day?.enabled || day.sessions.length === 0) continue;
 
-    const start = minutesOfDay(hours.start);
-    const end = minutesOfDay(hours.end);
-    if (start === null || end === null || end <= start) continue;
+    // A day can have more than one session now (e.g. morning + evening) —
+    // check each and keep the earliest one that still has room today.
+    let earliestInDay: number | null = null;
+    for (const session of day.sessions) {
+      const start = minutesOfDay(session.start);
+      const end = minutesOfDay(session.end);
+      if (start === null || end === null || end <= start) continue;
 
-    // On day 0 the doctor may already be mid-session or done for the day.
-    const slotMinutes = dayOffset === 0 ? Math.max(start, earliestToday) : start;
-    if (slotMinutes >= end) continue;
+      // On day 0 the doctor may already be mid-session or done for the day.
+      const slotMinutes = dayOffset === 0 ? Math.max(start, earliestToday) : start;
+      if (slotMinutes >= end) continue;
+
+      if (earliestInDay === null || slotMinutes < earliestInDay) earliestInDay = slotMinutes;
+    }
+    if (earliestInDay === null) continue;
 
     const slot = new Date(date);
-    slot.setMinutes(slotMinutes);
+    slot.setMinutes(earliestInDay);
 
     return { at: slot.toISOString(), label: formatLabel(slot, dayOffset) };
   }

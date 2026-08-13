@@ -16,8 +16,10 @@ import {
   CheckCircle2,
   Copy,
   Camera,
+  Plus,
+  X,
 } from "lucide-react";
-import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput } from "@/lib/validation/profile";
+import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput, type DayAvailability } from "@/lib/validation/profile";
 import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 import { updateProfileAction } from "@/lib/actions/profile";
 import { updateProfilePhotoAction } from "@/lib/actions/photo";
@@ -28,8 +30,6 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { LogoutButton } from "@/components/LogoutButton";
 import { cn } from "@/lib/cn";
-
-type DayAvailability = { enabled: boolean; start: string; end: string };
 
 /** Card header with an icon-plate — every other page in this app marks a
  * section this way; the profile page's plain-text headers were the one
@@ -77,11 +77,13 @@ function isAvailableNow(availability: Record<string, DayAvailability>): boolean 
   if (!today?.enabled) return false;
   const now = new Date();
   const minutesNow = now.getHours() * 60 + now.getMinutes();
-  const [startH, startM] = today.start.split(":").map(Number);
-  const [endH, endM] = today.end.split(":").map(Number);
-  const startMinutes = (startH ?? 0) * 60 + (startM ?? 0);
-  const endMinutes = (endH ?? 0) * 60 + (endM ?? 0);
-  return minutesNow >= startMinutes && minutesNow < endMinutes;
+  return (today.sessions ?? []).some((session) => {
+    const [startH, startM] = session.start.split(":").map(Number);
+    const [endH, endM] = session.end.split(":").map(Number);
+    const startMinutes = (startH ?? 0) * 60 + (startM ?? 0);
+    const endMinutes = (endH ?? 0) * 60 + (endM ?? 0);
+    return minutesNow >= startMinutes && minutesNow < endMinutes;
+  });
 }
 
 function initials(name: string): string {
@@ -174,7 +176,7 @@ export function ProfileForm({
       (values.clinicName ?? "").length > 0,
       (values.about ?? "").length > 0,
       languages.length > 0,
-      Object.values(availability).some((d) => d?.enabled),
+      Object.values(availability).some((d) => d?.enabled && (d.sessions ?? []).length > 0),
       (values.consultationFee ?? 0) > 0,
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
@@ -188,9 +190,27 @@ export function ProfileForm({
   const copyMondayToWeekdays = () => {
     const monday = getValues("availability.mon");
     (["tue", "wed", "thu", "fri"] as const).forEach((day) => {
-      setValue(`availability.${day}`, { ...monday }, { shouldDirty: true });
+      setValue(`availability.${day}`, { enabled: monday.enabled, sessions: (monday.sessions ?? []).map((s) => ({ ...s })) }, { shouldDirty: true });
     });
     push({ title: "Copied Monday's hours to Tue–Fri", variant: "success" });
+  };
+
+  const addSession = (day: (typeof DAYS)[number]) => {
+    const current = getValues(`availability.${day}`);
+    setValue(
+      `availability.${day}`,
+      { enabled: true, sessions: [...(current?.sessions ?? []), { start: "09:00", end: "17:00", maxPatients: 1 }] },
+      { shouldDirty: true },
+    );
+  };
+
+  const removeSession = (day: (typeof DAYS)[number], index: number) => {
+    const current = getValues(`availability.${day}`);
+    setValue(
+      `availability.${day}.sessions`,
+      (current?.sessions ?? []).filter((_, i) => i !== index),
+      { shouldDirty: true },
+    );
   };
 
   const onSubmit = handleSubmit((data) => {
@@ -345,48 +365,94 @@ export function ProfileForm({
           <CardContent className="space-y-2.5">
             {DAYS.map((day) => {
               const dayValue = availability[day];
+              const sessions = dayValue?.sessions ?? [];
               const isToday = day === currentDayKey;
               return (
                 <div
                   key={day}
                   className={cn(
-                    "flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors",
+                    "rounded-xl border p-3 transition-colors",
                     dayValue?.enabled ? "border-border" : "border-border bg-surface-sunken/50",
                     isToday && "ring-1 ring-brand/30",
                   )}
                 >
-                  <label className="flex w-32 shrink-0 items-center gap-2 text-[13.5px] font-medium text-ink">
-                    <Controller
-                      control={control}
-                      name={`availability.${day}.enabled`}
-                      render={({ field }) => (
-                        <input
-                          type="checkbox"
-                          checked={field.value}
-                          onChange={(e) => field.onChange(e.target.checked)}
-                          className="size-4 accent-[var(--brand)]"
-                        />
-                      )}
-                    />
-                    {DAY_LABELS[day]}
-                    {isToday ? <span className="text-[11px] font-semibold text-brand">Today</span> : null}
-                  </label>
-                  {/* w-40 + tighter side padding — the default .field padding
-                      left the AM/PM segment of the native 12-hour time
-                      picker clipped at the box edge; this gives it room. */}
-                  <Input
-                    type="time"
-                    className="w-40 px-2.5"
-                    disabled={!dayValue?.enabled}
-                    {...register(`availability.${day}.start`)}
-                  />
-                  <span className="text-ink-muted">to</span>
-                  <Input
-                    type="time"
-                    className="w-40 px-2.5"
-                    disabled={!dayValue?.enabled}
-                    {...register(`availability.${day}.end`)}
-                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex w-32 shrink-0 items-center gap-2 text-[13.5px] font-medium text-ink">
+                      <Controller
+                        control={control}
+                        name={`availability.${day}.enabled`}
+                        render={({ field }) => (
+                          <input
+                            type="checkbox"
+                            checked={field.value}
+                            onChange={(e) => field.onChange(e.target.checked)}
+                            className="size-4 accent-[var(--brand)]"
+                          />
+                        )}
+                      />
+                      {DAY_LABELS[day]}
+                      {isToday ? <span className="text-[11px] font-semibold text-brand">Today</span> : null}
+                    </label>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => addSession(day)}>
+                      <Plus className="size-3.5" aria-hidden />
+                      Add session
+                    </Button>
+                  </div>
+
+                  {sessions.length === 0 ? (
+                    <p className="mt-2 text-[12.5px] text-ink-faint">No sessions — add one to open this day.</p>
+                  ) : (
+                    <div className="mt-2.5 space-y-2">
+                      {sessions.map((_, index) => {
+                        const overlapError = errors.availability?.[day]?.sessions?.[index]?.start?.message;
+                        return (
+                          <div key={index}>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              {/* w-36 + tighter side padding — the default .field
+                                  padding left the AM/PM segment of the native
+                                  12-hour time picker clipped at the box edge. */}
+                              <Input
+                                type="time"
+                                className="w-36 px-2.5"
+                                aria-invalid={!!overlapError}
+                                disabled={!dayValue?.enabled}
+                                {...register(`availability.${day}.sessions.${index}.start`)}
+                              />
+                              <span className="text-ink-muted">to</span>
+                              <Input
+                                type="time"
+                                className="w-36 px-2.5"
+                                disabled={!dayValue?.enabled}
+                                {...register(`availability.${day}.sessions.${index}.end`)}
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={50}
+                                  className="w-16 px-2.5"
+                                  disabled={!dayValue?.enabled}
+                                  {...register(`availability.${day}.sessions.${index}.maxPatients`)}
+                                />
+                                <span className="whitespace-nowrap text-[12px] text-ink-muted">patients / slot</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeSession(day, index)}
+                                disabled={sessions.length <= 1}
+                                aria-label="Remove session"
+                                title={sessions.length <= 1 ? "A day needs at least one session — uncheck the day instead to close it" : "Remove session"}
+                                className="ml-auto grid size-7 shrink-0 place-items-center rounded-full text-ink-faint hover:bg-danger-soft hover:text-danger disabled:pointer-events-none disabled:opacity-30"
+                              >
+                                <X className="size-4" aria-hidden />
+                              </button>
+                            </div>
+                            <FieldError>{overlapError}</FieldError>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -444,7 +510,12 @@ export function ProfileForm({
       {/* Sticky sidebar: completeness, verification status, and a live
           preview of what a patient sees — all three update as you type,
           nothing here waits for a save to reflect your edits. */}
-      <aside className="mt-5 space-y-5 lg:sticky lg:top-6 lg:mt-0">
+      {/* top-[84px]: the page header is its own `sticky top-0` now (see
+          dashboard/layout.tsx) at ~67px tall — without this offset this
+          aside's sticky position would start at the viewport's true top
+          and scroll its own top edge right under the header instead of
+          resting below it. */}
+      <aside className="mt-5 space-y-5 lg:sticky lg:top-[84px] lg:mt-0">
         <Card className="p-5">
           <div className="flex items-center justify-between">
             <p className="text-[13px] font-semibold text-ink-soft">Profile completeness</p>

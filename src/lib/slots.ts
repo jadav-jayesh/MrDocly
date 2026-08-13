@@ -1,9 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { DAYS } from "@/lib/validation/profile";
+import { DAYS, normalizeDayAvailability, type Session } from "@/lib/validation/profile";
 
 type DayKey = (typeof DAYS)[number];
-type DayHours = { enabled: boolean; start: string; end: string };
 
 // Active statuses that hold a slot — "payment_pending" holds it too (a
 // WhatsApp Flow booking awaiting PhonePe payment shouldn't be offered to a
@@ -44,22 +43,60 @@ function minutesOfTime(hhmm: string): number | null {
   return hours * 60 + minutes;
 }
 
-function parseWeek(raw: string): Partial<Record<DayKey, DayHours>> {
+function parseWeek(raw: string): Partial<Record<DayKey, { enabled: boolean; sessions: Session[] }>> {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as Partial<Record<DayKey, DayHours>>;
+    const record = parsed as Record<string, unknown>;
+    return Object.fromEntries(DAYS.map((d) => [d, normalizeDayAvailability(record[d])]));
   } catch {
     return {};
   }
 }
 
+function parseSessions(json: string): Session[] {
+  try {
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
+      .map((s) => ({
+        start: typeof s.start === "string" ? s.start : "09:00",
+        end: typeof s.end === "string" ? s.end : "17:00",
+        maxPatients: typeof s.maxPatients === "number" && s.maxPatients >= 1 ? Math.floor(s.maxPatients) : 1,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A date's real sessions — a per-date override (if the doctor set one for
+ * that exact date) takes priority over the doctor's recurring weekly
+ * pattern. An override with no sessions ("[]") means "closed", not "fall
+ * back to the weekly schedule".
+ */
+function sessionsForDate(
+  date: Date,
+  week: Partial<Record<DayKey, { enabled: boolean; sessions: Session[] }>>,
+  overrideByDate: Map<string, { sessionsJson: string }>
+): Session[] {
+  const dateKey = toDateKey(date);
+  const override = overrideByDate.get(dateKey);
+  if (override) return parseSessions(override.sessionsJson);
+  const day = week[dayKeyOf(date)];
+  return day?.enabled ? day.sessions : [];
+}
+
 /**
  * Computes real, discrete, not-yet-booked appointment start times for a
- * doctor from their `availability` (weekly open/close hours, one session per
- * day) and `slotMinutes` (per-patient duration) — e.g. Monday 10:00-13:00 at
- * 15-minute slots becomes 10:00, 10:15, 10:30, ... — instead of quoting the
- * whole session window as one option.
+ * doctor from their `availability` (weekly sessions per day, each with its
+ * own `maxPatients`) and `slotMinutes` (per-patient duration) — e.g. Monday
+ * 10:00-13:00 at 15-minute slots becomes 10:00, 10:15, 10:30, ... — instead
+ * of quoting the whole session window as one option. A slot stays offered
+ * as long as fewer than `maxPatients` active bookings already share that
+ * exact start time — more than one patient can be booked into the same
+ * slot when a session allows it.
  *
  * By default looks ahead `daysAhead` days and returns at most `limit` slots
  * in chronological order — but that "soonest N" window can silently exclude
@@ -119,13 +156,15 @@ export async function getUpcomingSlots(
       status: { in: ACTIVE_STATUSES },
       scheduledFor: { gte: now, lte: rangeEnd },
     },
-    select: { scheduledFor: true, slotMinutes: true },
+    select: { scheduledFor: true },
   });
-  // Each booking's OWN slotMinutes (captured at the moment it was booked) is
-  // used for its busy window — not the doctor's current setting — so a
-  // doctor changing "minutes per patient" later never makes an older
-  // booking look shorter/longer than it really was.
-  const bookedTimes = booked.map((b) => ({ time: b.scheduledFor.getTime(), slotMinutes: b.slotMinutes }));
+  // How many active bookings already share each exact start time — a slot
+  // is offered while this count is below that session's maxPatients.
+  const countByTime = new Map<number, number>();
+  for (const b of booked) {
+    const t = b.scheduledFor.getTime();
+    countByTime.set(t, (countByTime.get(t) ?? 0) + 1);
+  }
 
   const slots: AvailableSlot[] = [];
   for (const dayOffset of dayOffsets) {
@@ -134,40 +173,28 @@ export async function getUpcomingSlots(
     day.setDate(day.getDate() + dayOffset);
     day.setHours(0, 0, 0, 0);
 
-    const dateKey = toDateKey(day);
-    const override = overrideByDate.get(dateKey);
-    const hours: DayHours | undefined = override
-      ? override.isClosed
-        ? undefined
-        : { enabled: true, start: override.start ?? "", end: override.end ?? "" }
-      : week[dayKeyOf(day)];
-    if (!hours?.enabled) continue;
+    const sessions = sessionsForDate(day, week, overrideByDate);
 
-    const startMinutes = minutesOfTime(hours.start);
-    const endMinutes = minutesOfTime(hours.end);
-    if (startMinutes === null || endMinutes === null) continue;
+    for (const session of sessions) {
+      if (slots.length >= limit) break;
+      const startMinutes = minutesOfTime(session.start);
+      const endMinutes = minutesOfTime(session.end);
+      if (startMinutes === null || endMinutes === null) continue;
 
-    const sessionEnd = new Date(day);
-    sessionEnd.setHours(0, endMinutes, 0, 0);
+      const sessionEnd = new Date(day);
+      sessionEnd.setHours(0, endMinutes, 0, 0);
 
-    let cursor = new Date(day);
-    cursor.setHours(0, startMinutes, 0, 0);
+      let cursor = new Date(day);
+      cursor.setHours(0, startMinutes, 0, 0);
 
-    while (cursor.getTime() + slotMinutes * 60_000 <= sessionEnd.getTime() && slots.length < limit) {
-      const slotStart = cursor.getTime();
-      const slotEnd = slotStart + slotMinutes * 60_000;
-      // Overlap check (not just exact-match) — a booking doesn't necessarily
-      // land on the current slot grid (e.g. doctor changed slotMinutes
-      // since), so a candidate slot must be excluded whenever its window
-      // overlaps a booking's window at all.
-      const overlapsBooking = bookedTimes.some((b) => {
-        const bookedDuration = (b.slotMinutes || slotMinutes) * 60_000;
-        return b.time < slotEnd && b.time + bookedDuration > slotStart;
-      });
-      if (slotStart >= earliestBookable && !overlapsBooking) {
-        slots.push({ startIso: cursor.toISOString(), label: formatSlotLabel(cursor) });
+      while (cursor.getTime() + slotMinutes * 60_000 <= sessionEnd.getTime() && slots.length < limit) {
+        const slotStart = cursor.getTime();
+        const bookedCount = countByTime.get(slotStart) ?? 0;
+        if (slotStart >= earliestBookable && bookedCount < session.maxPatients) {
+          slots.push({ startIso: cursor.toISOString(), label: formatSlotLabel(cursor) });
+        }
+        cursor = new Date(cursor.getTime() + slotMinutes * 60_000);
       }
-      cursor = new Date(cursor.getTime() + slotMinutes * 60_000);
     }
   }
 
@@ -175,14 +202,15 @@ export async function getUpcomingSlots(
 }
 
 /**
- * Looks up the doctor's slotMinutes at the moment a chosen scheduledFor was
- * booked — called once, at booking time, so the result gets stored on the
- * appointment itself rather than re-derived later from whatever the doctor's
- * current setting says. Returns null if the time doesn't land inside any
- * configured session (shouldn't normally happen for a slot that came from
- * getUpcomingSlots).
+ * Looks up the session (and therefore capacity) a chosen scheduledFor falls
+ * into — called once, at booking time. Returns null if the time doesn't
+ * land inside any configured session (shouldn't normally happen for a slot
+ * that came from getUpcomingSlots).
  */
-export async function findSlotMinutesForScheduledAt(doctorId: string, scheduledFor: Date): Promise<number | null> {
+export async function findSessionForScheduledAt(
+  doctorId: string,
+  scheduledFor: Date
+): Promise<{ slotMinutes: number; maxPatients: number } | null> {
   const doctor = await db.doctor.findUnique({ where: { id: doctorId } });
   if (!doctor) return null;
 
@@ -190,18 +218,22 @@ export async function findSlotMinutesForScheduledAt(doctorId: string, scheduledF
     where: { doctorId_date: { doctorId, date: toDateKey(scheduledFor) } },
   });
 
-  const hours: DayHours | undefined = override
-    ? override.isClosed
-      ? undefined
-      : { enabled: true, start: override.start ?? "", end: override.end ?? "" }
-    : parseWeek(doctor.availability)[dayKeyOf(scheduledFor)];
-  if (!hours?.enabled) return null;
+  const sessions = override
+    ? parseSessions(override.sessionsJson)
+    : (() => {
+        const day = parseWeek(doctor.availability)[dayKeyOf(scheduledFor)];
+        return day?.enabled ? day.sessions : [];
+      })();
 
-  const startMinutes = minutesOfTime(hours.start);
-  const endMinutes = minutesOfTime(hours.end);
-  if (startMinutes === null || endMinutes === null) return null;
   const minutesOfDay = scheduledFor.getHours() * 60 + scheduledFor.getMinutes();
-  if (minutesOfDay >= startMinutes && minutesOfDay < endMinutes) return doctor.slotMinutes || 15;
+  for (const session of sessions) {
+    const startMinutes = minutesOfTime(session.start);
+    const endMinutes = minutesOfTime(session.end);
+    if (startMinutes === null || endMinutes === null) continue;
+    if (minutesOfDay >= startMinutes && minutesOfDay < endMinutes) {
+      return { slotMinutes: doctor.slotMinutes || 15, maxPatients: session.maxPatients };
+    }
+  }
   return null;
 }
 

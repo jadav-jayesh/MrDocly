@@ -6,6 +6,7 @@ import { requireDoctor } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 import { consultationSchema } from "@/lib/validation/consultation";
+import { requestPatientReview } from "@/lib/review-request";
 import type { ActionResult } from "@/lib/actions/types";
 
 async function loadOwnedConsultation(appointmentId: string, doctorId: string) {
@@ -50,7 +51,7 @@ export async function completeConsultationAction(
 
   const ipAddress = await getClientIp();
 
-  await db.$transaction([
+  const [, updatedAppointment] = await db.$transaction([
     db.consultation.update({
       where: { appointmentId },
       data: {
@@ -70,6 +71,15 @@ export async function completeConsultationAction(
     resourceId: consultation.id,
     ipAddress,
   });
+
+  // Fire-and-forget: only a WhatsApp booking has a patientPhone to send a
+  // rating request to. Never blocks/fails the completion itself — a WhatsApp
+  // API hiccup here shouldn't stop the doctor from finishing their charting.
+  if (updatedAppointment.source === "whatsapp") {
+    requestPatientReview(updatedAppointment, user.name).catch((err) =>
+      console.error("Failed to send post-visit review request:", err),
+    );
+  }
 
   revalidatePath("/dashboard/queue");
   revalidatePath("/dashboard/patients");

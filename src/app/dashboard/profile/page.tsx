@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireDoctorAccount } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { DAYS } from "@/lib/validation/profile";
+import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
 import { ProfileForm } from "./ProfileForm";
 
 export const metadata: Metadata = { title: "Profile — MrDocly" };
@@ -24,16 +24,11 @@ export default async function ProfilePage() {
   });
 
   const languages = parseJson<string[]>(doctor.languages, []);
-  const availabilityRaw = parseJson<Record<string, { enabled: boolean; start: string; end: string }>>(
-    doctor.availability,
-    {},
-  );
-  const availability = Object.fromEntries(
-    DAYS.map((d) => [d, availabilityRaw[d] ?? { enabled: false, start: "09:00", end: "17:00" }]),
-  );
+  const availabilityRaw = parseJson<Record<string, unknown>>(doctor.availability, {});
+  const availability = Object.fromEntries(DAYS.map((d) => [d, normalizeDayAvailability(availabilityRaw[d])]));
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-8xl">
       <div className="mb-5">
         <h1 className="font-semibold text-[1.375rem] text-ink">Profile</h1>
         <p className="text-[13.5px] text-ink-muted">

@@ -17,7 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="flex min-h-dvh bg-bg">
         <Sidebar role="doctor" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 sm:px-6">
+          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-surface px-4 py-3 sm:px-6">
             <div>
               <p className="text-[13px] text-ink-muted">Welcome back,</p>
               <p className="text-[15px] font-semibold text-ink">{user.name}</p>

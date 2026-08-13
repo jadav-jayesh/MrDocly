@@ -24,21 +24,24 @@ type DoctorFields = {
 };
 
 /** Weekly hours in the shape `src/lib/validation/profile.ts` validates. */
-type Week = Record<string, { enabled: boolean; start: string; end: string }>;
+type Week = Record<string, { enabled: boolean; sessions: { start: string; end: string; maxPatients: number }[] }>;
 
 /**
  * Builds a full seven-day availability object from the days that are
  * actually worked, so each doctor below only has to state their real hours
- * instead of repeating five disabled weekend entries.
+ * instead of repeating five disabled weekend entries. One session per
+ * listed day, 1 patient per slot by default — pass a 3rd tuple element to
+ * set a different maxPatients. Doctors needing multiple sessions in one
+ * day are seeded with a plain inline `sessions: [...]` array instead.
  */
-function week(open: Record<string, [string, string]>): string {
+function week(open: Record<string, [string, string] | [string, string, number]>): string {
   const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const result: Week = {};
   for (const day of days) {
     const hours = open[day];
     result[day] = hours
-      ? { enabled: true, start: hours[0]!, end: hours[1]! }
-      : { enabled: false, start: "09:00", end: "17:00" };
+      ? { enabled: true, sessions: [{ start: hours[0], end: hours[1], maxPatients: hours[2] ?? 1 }] }
+      : { enabled: false, sessions: [] };
   }
   return JSON.stringify(result);
 }
@@ -157,14 +160,23 @@ async function main() {
           yearsExperience: 12,
           languages: JSON.stringify(["English", "Hindi", "Gujarati"]),
           about: "Cardiologist focused on preventive care and long-term patient relationships.",
+          // Monday demonstrates two sessions in one day, the second with
+          // room for 2 patients per slot — the two features this schema
+          // shape was built for, both visible without extra manual setup.
           availability: JSON.stringify({
-            mon: { enabled: true, start: "09:00", end: "17:00" },
-            tue: { enabled: true, start: "09:00", end: "17:00" },
-            wed: { enabled: true, start: "09:00", end: "17:00" },
-            thu: { enabled: true, start: "09:00", end: "17:00" },
-            fri: { enabled: true, start: "09:00", end: "13:00" },
-            sat: { enabled: false, start: "09:00", end: "13:00" },
-            sun: { enabled: false, start: "09:00", end: "13:00" },
+            mon: {
+              enabled: true,
+              sessions: [
+                { start: "09:00", end: "13:00", maxPatients: 1 },
+                { start: "16:00", end: "19:00", maxPatients: 2 },
+              ],
+            },
+            tue: { enabled: true, sessions: [{ start: "09:00", end: "17:00", maxPatients: 1 }] },
+            wed: { enabled: true, sessions: [{ start: "09:00", end: "17:00", maxPatients: 1 }] },
+            thu: { enabled: true, sessions: [{ start: "09:00", end: "17:00", maxPatients: 1 }] },
+            fri: { enabled: true, sessions: [{ start: "09:00", end: "13:00", maxPatients: 1 }] },
+            sat: { enabled: false, sessions: [] },
+            sun: { enabled: false, sessions: [] },
           }),
           verificationStatus: "verified",
           verifiedAt: new Date(),

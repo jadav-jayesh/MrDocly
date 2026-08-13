@@ -12,11 +12,82 @@ export const DAY_LABELS: Record<(typeof DAYS)[number], string> = {
   sun: "Sunday",
 };
 
-const dayAvailabilitySchema = z.object({
-  enabled: z.boolean(),
+const sessionSchema = z.object({
   start: z.string().regex(/^\d{2}:\d{2}$/).default("09:00"),
   end: z.string().regex(/^\d{2}:\d{2}$/).default("17:00"),
+  // How many patients can be booked into the SAME start time within this
+  // session — 1 is the traditional one-slot-one-patient model; higher
+  // values let a doctor tell several patients to arrive at once and see
+  // them in order (a real clinic pattern), see src/lib/slots.ts.
+  maxPatients: z.coerce.number().int().min(1).max(50).default(1),
 });
+
+/** "09:30" -> 570, for comparing two HH:MM strings as minutes-of-day. */
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+
+const dayAvailabilitySchema = z
+  .object({
+    enabled: z.boolean(),
+    sessions: z.array(sessionSchema).default([]),
+  })
+  .superRefine((day, ctx) => {
+    // Two sessions the same day can't share any time — a slot at 10:00 can't
+    // belong to two different sessions with two different maxPatients at
+    // once (src/lib/slots.ts has no way to pick which one "wins"). Checked
+    // pairwise by start time, not just exact duplicates, so a genuinely
+    // overlapping (not just identical) pair is caught too.
+    const indexed = day.sessions.map((s, index) => ({ ...s, index })).sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    for (let i = 1; i < indexed.length; i++) {
+      const prev = indexed[i - 1]!;
+      const curr = indexed[i]!;
+      if (toMinutes(curr.start) < toMinutes(prev.end)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Overlaps with ${prev.start}–${prev.end}`,
+          path: ["sessions", curr.index, "start"],
+        });
+      }
+    }
+  });
+
+export type Session = z.infer<typeof sessionSchema>;
+export type DayAvailability = z.infer<typeof dayAvailabilitySchema>;
+
+/**
+ * Reads the `Doctor.availability` / `DoctorAvailabilityOverride.sessionsJson`
+ * JSON in whichever shape it's actually stored in — the old one-session-per-
+ * day `{enabled,start,end}` (every doctor saved before multi-session
+ * shipped) or the current `{enabled,sessions:[...]}` — and always returns
+ * the current shape. Lets old rows keep working exactly as before (a single
+ * 1-patient-per-slot session) until the doctor next saves their profile,
+ * instead of a hard cutover that would silently zero out their hours.
+ */
+export function normalizeDayAvailability(raw: unknown): DayAvailability {
+  if (!raw || typeof raw !== "object") return { enabled: false, sessions: [] };
+  const r = raw as Record<string, unknown>;
+  const enabled = Boolean(r.enabled);
+
+  if (Array.isArray(r.sessions)) {
+    const sessions = r.sessions
+      .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
+      .map((s) => ({
+        start: typeof s.start === "string" ? s.start : "09:00",
+        end: typeof s.end === "string" ? s.end : "17:00",
+        maxPatients: typeof s.maxPatients === "number" && s.maxPatients >= 1 ? Math.floor(s.maxPatients) : 1,
+      }));
+    return { enabled, sessions };
+  }
+
+  // Old shape: a single {start,end} directly on the day, no sessions array.
+  if (typeof r.start === "string" && typeof r.end === "string") {
+    return { enabled, sessions: [{ start: r.start, end: r.end, maxPatients: 1 }] };
+  }
+
+  return { enabled, sessions: [] };
+}
 
 export const profileSchema = z.object({
   name: z.string().trim().min(2).max(120),
