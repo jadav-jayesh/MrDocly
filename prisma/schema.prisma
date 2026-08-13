@@ -46,15 +46,15 @@ model User {
 /// everywhere" and forced invalidation on password change possible, which
 /// a stateless JWT can't do without rotating the signing key for everyone.
 model Session {
-  id         String    @id @default(cuid())
-  tokenHash  String    @unique
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userAgent  String?
-  ipAddress  String?
-  expiresAt  DateTime
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  ipAddress String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
   @@index([tokenHash])
@@ -63,30 +63,30 @@ model Session {
 /// The public-facing professional profile — what the marketing site's
 /// "verified, shareable public profile" claim actually points at.
 model Doctor {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  specialty           String
-  qualification        String
-  registrationNumber   String
-  city                 String
-  clinicName           String?
-  consultationFee      Int      @default(0)
-  yearsExperience      Int      @default(0)
+  specialty          String
+  qualification      String
+  registrationNumber String
+  city               String
+  clinicName         String?
+  consultationFee    Int     @default(0)
+  yearsExperience    Int     @default(0)
   /// JSON-encoded string array, e.g. ["English","Hindi","Gujarati"] — not a
   /// native array, for the SQLite-now/Postgres-later swap noted above.
-  languages            String   @default("[]")
-  about                String?
+  languages          String  @default("[]")
+  about              String?
   /// JSON-encoded weekly hours, e.g. {"mon":[["09:00","13:00"]], ...}.
-  availability         String   @default("{}")
+  availability       String  @default("{}")
   /// Profile photo, surfaced on the public doctor listing. Nullable and
   /// expected to stay null for most rows: there is no upload flow yet, and
   /// the public API's consumers render an initials avatar when it is null
   /// rather than substituting a stock portrait of someone who isn't this
   /// doctor. A URL rather than a blob — the file belongs on object storage
   /// or the app's own /public, not in a row that gets read on every list.
-  photoUrl             String?
+  photoUrl           String?
 
   /// "pending" | "verified" | "rejected" — a string, not a Prisma enum, for
   /// the same swap-safety reason as elsewhere in this schema.
@@ -108,13 +108,49 @@ model Doctor {
   rating      Float?
   reviewCount Int    @default(0)
 
+  /// WhatsApp Business number patients message to reach this doctor's
+  /// booking flow. Nullable — WhatsApp booking is opt-in per doctor.
+  whatsapp String?
+
+  /// Minutes allotted per patient, used to turn `availability` hours into
+  /// real bookable slot start times for the WhatsApp Flow. Not exposed in
+  /// the web availability UI (which only edits open/close hours) — a
+  /// reasonable default rather than a per-doctor setting for now.
+  slotMinutes Int @default(15)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  appointments   Appointment[]
-  consultations  Consultation[]
+  appointments          Appointment[]
+  consultations         Consultation[]
+  availabilityOverrides DoctorAvailabilityOverride[]
+  reviews               Review[]
 
   @@index([verificationStatus])
+}
+
+/// A one-off change to a SPECIFIC calendar date, layered on top of the
+/// doctor's normal recurring weekly `availability` — e.g. blocking a single
+/// day off, or opening different hours just for one date. Takes priority
+/// over the weekly pattern for that date wherever slots are computed (see
+/// src/lib/slots.ts). `isClosed: true` means no slots at all that day,
+/// regardless of `start`/`end`. No row for a date = fall back to the normal
+/// weekly pattern.
+model DoctorAvailabilityOverride {
+  id       String @id @default(cuid())
+  doctorId String
+  doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  date     String // "YYYY-MM-DD", doctor's local calendar date
+  isClosed Boolean @default(false)
+  start    String?
+  end      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([doctorId, date])
+  @@index([doctorId])
 }
 
 /// A booked slot. Patients don't have accounts in this system (booking
@@ -126,31 +162,147 @@ model Appointment {
   doctorId String
   doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
-  patientName   String
-  patientPhone  String
-  patientAge    Int?
-  patientGender String?
-  chiefComplaint String?
+  patientName     String
+  patientPhone    String
+  patientAge      Int?
+  patientGender   String?
+  chiefComplaint  String?
+  /// Free-text location the patient typed — collected by the WhatsApp Flow
+  /// booking form. Web-booked appointments leave this null.
+  patientLocation String?
+
+  /// Which surface created this row. "whatsapp" appointments are the only
+  /// ones with the WhatsApp-specific fields below populated.
+  source String @default("web")
 
   /// Per-doctor, per-day token number — recomputed from real rows rather
   /// than trusted as a stored value that could drift; kept as a column for
   /// fast reads, but the source of truth is always "count of today's
   /// confirmed-or-later appointments for this doctor, ordered by time."
-  tokenNumber   Int
-  scheduledFor  DateTime
-  fee           Int      @default(0)
+  tokenNumber  Int
+  scheduledFor DateTime
+  fee          Int      @default(0)
+  /// The doctor's `slotMinutes` AT THE MOMENT this appointment was booked —
+  /// captured once, not re-derived later, so a doctor changing their
+  /// per-patient minutes afterwards can't retroactively change whether an
+  /// old booking overlaps a new candidate slot (see src/lib/slots.ts).
+  slotMinutes  Int?
 
   /// "requested" | "confirmed" | "in_consultation" | "completed" |
   /// "cancelled" | "payment_pending"
   status String @default("requested")
 
+  /// Set once the pre-appointment WhatsApp reminder has been sent, so it's
+  /// never sent twice.
+  reminderSentAt DateTime?
+
+  /// PhonePe consultation-fee payment (WhatsApp Flow bookings only — gates
+  /// confirmation: status starts "payment_pending", holding the slot, and
+  /// only flips to "confirmed" once payment is seen as paid).
+  paymentStatus        String? // null | "pending" | "paid" | "failed"
+  paymentAmountPaise   Int?
+  phonepeOrderId       String?   @unique
+  paymentInitiatedAt   DateTime?
+  paymentCompletedAt   DateTime?
+  paymentHoldExpiresAt DateTime?
+  /// Set when the payment step failed at the network level even after one
+  /// retry — booking is still confirmed either way (never leave the patient
+  /// with nothing), but this distinguishes that case from a genuine free visit.
+  paymentSkipReason    String?
+
+  /// PhonePe refund, mirroring the payment fields' own pattern — triggered
+  /// when a paid appointment is cancelled. See RefundEvent for the
+  /// permanent audit trail these fields don't provide on their own.
+  refundStatus        String? // null | "pending" | "completed" | "failed"
+  refundAmountPaise   Int?
+  phonepeRefundId     String?   @unique
+  refundInitiatedAt   DateTime?
+  refundCompletedAt   DateTime?
+  refundFailureReason String?
+
+  /// WhatsApp post-visit review flow — patients never log into the web app,
+  /// so this is the only way they can leave one. The Review row is created
+  /// IMMEDIATELY when the patient taps a star rating (a bare tap with no
+  /// follow-up still counts), then both fields are set so the NEXT plain-
+  /// text message from that phone is treated as a comment update for THIS
+  /// review rather than a new one; both clear once that happens.
+  pendingReviewRating Int?
+  pendingReviewId     String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   consultation Consultation?
+  refundEvents RefundEvent[]
 
+  // DB-level double-booking guard: a partial UNIQUE index on
+  // (doctorId, scheduledFor), filtered to active statuses — added via raw
+  // SQL migration since Prisma's schema DSL can't express a partial index.
   @@index([doctorId, scheduledFor])
   @@index([doctorId, status])
+}
+
+/// Permanent, append-only audit trail for refunds — never updated or
+/// deleted, unlike Appointment's own refund* fields which describe only the
+/// CURRENT refund cycle. One row per refund attempt.
+model RefundEvent {
+  id              String      @id @default(cuid())
+  appointmentId   String
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  amountPaise     Int
+  status          String // "pending" | "completed" | "failed"
+  phonepeRefundId String      @unique
+  failureReason   String?
+  initiatedAt     DateTime
+  completedAt     DateTime?
+  createdAt       DateTime    @default(now())
+
+  @@index([appointmentId])
+}
+
+/// Meta's Cloud API redelivers a webhook if we don't ack fast enough.
+/// Recording each message's wamid here lets a redelivered duplicate be
+/// recognized and skipped instead of being processed a second time.
+model ProcessedWhatsAppMessage {
+  id        String   @id // Meta's wamid — globally unique per message
+  createdAt DateTime @default(now())
+}
+
+/// Per-patient-phone WhatsApp Flow session state — remembers the language a
+/// patient picked (so a Flow re-open or reschedule stays in that language)
+/// and their WhatsApp display name (prefills the intake form's name field).
+/// Named after MediConnectAI's Retell chat bridge this was ported from; the
+/// chatId/chatStatus/transcript/summary/analysis fields are carried over
+/// for schema parity but unused until that bridge is ported too — chatId
+/// is written as a placeholder ("__none__") by this app's WhatsApp routes.
+model RetellWhatsAppSession {
+  id           String    @id @default(cuid())
+  patientPhone String    @unique
+  chatId       String
+  language     String?
+  profileName  String?
+  chatStatus   String?
+  transcript   String?
+  summary      String?
+  analysisJson String?
+  analyzedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// A post-visit WhatsApp star rating (+ optional comment). Patients have no
+/// User/session in this system — `patientName` is inlined the same way it
+/// is on Appointment, not an FK.
+model Review {
+  id          String   @id @default(cuid())
+  doctorId    String
+  doctor      Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patientName String
+  rating      Int
+  comment     String
+  createdAt   DateTime @default(now())
+
+  @@index([doctorId])
 }
 
 /// The clinical record for one appointment. Subjective/Objective/
@@ -164,10 +316,10 @@ model Consultation {
   doctorId      String
   doctor        Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
-  subjective String?
-  objective  String?
-  assessment String?
-  plan       String?
+  subjective  String?
+  objective   String?
+  assessment  String?
+  plan        String?
   doctorNotes String?
 
   /// JSON-encoded array of { drug, dosage, frequency, durationDays, notes }.

@@ -1,0 +1,640 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { env } from "@/env";
+import { sendWhatsAppText, sendWhatsAppButtons, sendWhatsAppFlow, sendWhatsAppCtaUrl, sendTypingIndicator, verifyWebhookSignature } from "@/lib/whatsapp-api";
+import { guessGenderFromName } from "@/lib/gender-from-name";
+import { isSlotConflictError } from "@/lib/slot-conflict";
+import { findSlotMinutesForScheduledAt } from "@/lib/slots";
+import { confirmFlowBooking } from "@/lib/booking-confirmation";
+import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
+import { initiateRefundIfPaid } from "@/lib/refunds";
+import { handleReviewRatingTap, findPendingReview, completePendingReview } from "@/lib/review-request";
+
+/**
+ * Full working-flow port of MediConnectAI's WhatsApp integration (see
+ * /home/groovy/.claude/plans/deep-hugging-unicorn.md) — booking, payment
+ * hold, reschedule, reviews, refunds. Skips the source app's dead code
+ * (legacy AI-chat-approval bot, disabled Retell relay) since nothing in
+ * MediConnectAI itself calls those anymore either.
+ */
+
+function normalizeDoctorName(name: string): string {
+  const withoutTitle = name.trim().replace(/^dr\.\s*|^dr\s+/i, "");
+  return withoutTitle ? `Dr. ${withoutTitle}` : name.trim();
+}
+
+function appUrl(): string {
+  return env.APP_URL;
+}
+
+// How long a WhatsApp Flow booking's slot is held while waiting for PhonePe
+// payment before the payment-status sweep (src/lib/payments.ts) releases it.
+const PAYMENT_HOLD_MINUTES = 10;
+
+/** Meta's one-time webhook verification handshake (Developer Console "Verify and Save"). */
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const mode = searchParams.get("hub.mode");
+  const token = searchParams.get("hub.verify_token");
+  const challenge = searchParams.get("hub.challenge");
+
+  if (mode === "subscribe" && token === env.WHATSAPP_VERIFY_TOKEN && challenge) {
+    return new NextResponse(challenge, { status: 200 });
+  }
+
+  return NextResponse.json({ error: "Verification failed" }, { status: 403 });
+}
+
+type WhatsAppWebhookPayload = {
+  entry?: {
+    changes?: {
+      value?: {
+        messages?: {
+          id: string;
+          from: string;
+          type: string;
+          text?: { body: string };
+          interactive?: {
+            button_reply?: { id: string; title: string };
+            list_reply?: { id: string; title: string; description?: string };
+            nfm_reply?: { response_json: string; body?: string; name?: string };
+          };
+          button?: { payload: string; text: string };
+        }[];
+        contacts?: { wa_id: string; profile?: { name?: string } }[];
+      };
+    }[];
+  }[];
+};
+
+// The language-selection gate is always presented in English, verbatim, so a
+// reply choosing it is always literally one of these three words.
+const GREETING_TRIGGERS = [
+  "hi",
+  "hii",
+  "hiii",
+  "hello",
+  "hey",
+  "hola",
+  "namaste",
+  "start",
+  "book",
+  "book appointment",
+  "book an appointment",
+  "i want to book an appointment",
+  "see available doctors",
+  "check available doctors",
+  "check my appointment status",
+  "general questions",
+  "/book",
+  "/status",
+];
+
+const ACKNOWLEDGMENT_TRIGGERS = [
+  "thanks",
+  "thank you",
+  "thanks!",
+  "thank you!",
+  "thankyou",
+  "ok",
+  "okay",
+  "ok thanks",
+  "okay thanks",
+  "great",
+  "cool",
+  "nice",
+  "perfect",
+  "good",
+  "alright",
+  "sure",
+  "noted",
+  "got it",
+  "👍",
+  "🙏",
+];
+
+function isAcknowledgment(text: string) {
+  const trimmed = text.trim().toLowerCase().replace(/[!.?]+$/, "");
+  return ACKNOWLEDGMENT_TRIGGERS.includes(trimmed);
+}
+
+function isFreshStartTrigger(text: string) {
+  const trimmed = text.trim().toLowerCase().replace(/[!.?]+$/, "");
+  return GREETING_TRIGGERS.includes(trimmed);
+}
+
+function languageToSuffix(language: string): "EN" | "HI" | "GU" {
+  if (language === "Hindi") return "HI";
+  if (language === "Gujarati") return "GU";
+  return "EN";
+}
+
+function buildMenuNudgeText(suf: "EN" | "HI" | "GU") {
+  return {
+    EN: "Please use the menu below 👇",
+    HI: "कृपया नीचे दिए गए मेनू का उपयोग करें 👇",
+    GU: "કૃપા કરી નીચે આપેલા મેનૂનો ઉપયોગ કરો 👇",
+  }[suf];
+}
+
+function showTyping(messageId: string) {
+  sendTypingIndicator(messageId).catch((err) => console.error("Failed to send typing indicator:", err));
+}
+
+export async function POST(request: Request) {
+  const rawBody = await request.text();
+
+  const signature = request.headers.get("x-hub-signature-256");
+  if (!verifyWebhookSignature(rawBody, signature)) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+
+  const payload = JSON.parse(rawBody) as WhatsAppWebhookPayload;
+  const messages = payload.entry?.flatMap((e) => e.changes?.flatMap((c) => c.value?.messages ?? []) ?? []) ?? [];
+
+  for (const message of messages) {
+    // A completed WhatsApp Flow arrives as its own distinct message shape —
+    // must be handled before the generic text extraction below.
+    if (message.type === "interactive" && message.interactive?.nfm_reply) {
+      if (!(await claimMessage(message.id))) continue;
+      showTyping(message.id);
+      try {
+        await handleFlowCompletion(message.from, message.interactive.nfm_reply.response_json);
+      } catch (err) {
+        console.error("Failed to handle WhatsApp Flow completion:", err);
+      }
+      continue;
+    }
+
+    // A "Reschedule" button tap from the cancellation-notice template —
+    // jump straight to picking a new time for THAT appointment.
+    const rescheduleButtonId = message.button?.payload ?? message.interactive?.button_reply?.id;
+    if (rescheduleButtonId?.startsWith("RESCHEDULE_")) {
+      const appointmentId = rescheduleButtonId.slice("RESCHEDULE_".length);
+      if (!(await claimMessage(message.id))) continue;
+      showTyping(message.id);
+      try {
+        await handleDirectReschedule(message.from, appointmentId);
+      } catch (err) {
+        console.error("Failed to handle direct-reschedule button tap:", err);
+      }
+      continue;
+    }
+
+    // A star-rating tap on the post-visit review request — arrives as a
+    // plain interactive list reply.
+    const listReplyId = message.interactive?.list_reply?.id;
+    if (listReplyId?.startsWith("REVIEW_")) {
+      const rest = listReplyId.slice("REVIEW_".length);
+      const lastUnderscore = rest.lastIndexOf("_");
+      const appointmentId = rest.slice(0, lastUnderscore);
+      const rating = Number(rest.slice(lastUnderscore + 1));
+      if (!(await claimMessage(message.id))) continue;
+      showTyping(message.id);
+      if (appointmentId && rating >= 1 && rating <= 5) {
+        try {
+          await handleReviewRatingTap(message.from, appointmentId, rating);
+        } catch (err) {
+          console.error("Failed to handle review rating tap:", err);
+        }
+      }
+      continue;
+    }
+
+    const text =
+      message.text?.body ??
+      message.interactive?.button_reply?.id ??
+      message.interactive?.list_reply?.id ??
+      message.button?.text ??
+      message.interactive?.button_reply?.title ??
+      "";
+    if (!text) continue;
+
+    if (!(await claimMessage(message.id))) continue;
+
+    showTyping(message.id);
+    try {
+      await handleIncomingText(message.from, text);
+    } catch (err) {
+      console.error("Failed to handle incoming WhatsApp message:", err);
+    }
+  }
+
+  // Meta requires a fast 2xx ack regardless of processing outcome.
+  return NextResponse.json({ ok: true });
+}
+
+/** Meta may redeliver the same message — dedup via ProcessedWhatsAppMessage. */
+async function claimMessage(id: string): Promise<boolean> {
+  try {
+    await db.processedWhatsAppMessage.create({ data: { id } });
+    return true;
+  } catch {
+    console.warn(`Skipping duplicate WhatsApp message delivery: ${id}`);
+    return false;
+  }
+}
+
+async function handleIncomingText(patientPhone: string, text: string) {
+  // A deliberate "start over" still takes priority over completing a stray
+  // review — check that first, then only treat this message as a review
+  // comment if one is genuinely still awaited for this phone.
+  if (!isFreshStartTrigger(text) && (await findPendingReview(patientPhone))) {
+    try {
+      const result = await completePendingReview(patientPhone, text);
+      if (result) {
+        await sendWhatsAppText(
+          patientPhone,
+          `Thanks for sharing! Your ${result.rating}-star review for ${result.doctorName} has been posted.`
+        ).catch((err) => console.error("Failed to send review-thanks text:", err));
+      }
+    } catch (err) {
+      console.error("Failed to complete pending review:", err);
+    }
+    return;
+  }
+
+  if (isFreshStartTrigger(text)) {
+    await db.retellWhatsAppSession.delete({ where: { patientPhone } }).catch(() => {});
+    try {
+      await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
+        bodyText: "Welcome to MrDocly! 👋 Tap below to get started.",
+      });
+    } catch (err) {
+      console.error("Failed to send WhatsApp Flow on fresh start:", err);
+      await notifyFlowUnavailable(patientPhone);
+    }
+    return;
+  }
+
+  if (isAcknowledgment(text)) {
+    await sendWhatsAppText(
+      patientPhone,
+      "You're welcome! Message us anytime you need to book, check, or reschedule an appointment."
+    ).catch((err) => console.error("Failed to send acknowledgment reply:", err));
+    return;
+  }
+
+  const session = await db.retellWhatsAppSession.findUnique({ where: { patientPhone } });
+  const suf = session?.language ? languageToSuffix(session.language) : null;
+
+  try {
+    await sendWhatsAppText(patientPhone, buildMenuNudgeText(suf ?? "EN"));
+    await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone);
+  } catch (err) {
+    console.error("Failed to send WhatsApp Flow:", err);
+    await notifyFlowUnavailable(patientPhone);
+  }
+}
+
+async function notifyFlowUnavailable(patientPhone: string) {
+  await sendWhatsAppText(
+    patientPhone,
+    "Sorry, our booking assistant is temporarily unavailable. Please try again in a few minutes."
+  ).catch((err) => console.error("Failed to send Flow-unavailable notice:", err));
+}
+
+async function handleDirectReschedule(patientPhone: string, appointmentId: string) {
+  const appointment = await db.appointment.findUnique({ where: { id: appointmentId } });
+  if (!appointment || appointment.patientPhone !== patientPhone) {
+    await handleIncomingText(patientPhone, "reschedule");
+    return;
+  }
+
+  try {
+    await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
+      data: { direct_reschedule_appointment_id: appointment.id },
+    });
+  } catch (err) {
+    console.error("Failed to open direct-reschedule Flow screen:", err);
+    await notifyFlowUnavailable(patientPhone);
+  }
+}
+
+// Not a real Retell session — written for a patient who picked a language
+// via the WhatsApp Flow. Kept only as the RetellWhatsAppSession row's
+// required chatId; the Retell relay itself isn't wired up in this port.
+const NO_CHAT_YET = "__none__";
+
+async function handleFlowCompletion(patientPhone: string, responseJson: string) {
+  const data = JSON.parse(responseJson) as Record<string, unknown>;
+  const language = typeof data.language === "string" ? data.language : null;
+
+  if (language) {
+    const existing = await db.retellWhatsAppSession.findUnique({ where: { patientPhone } });
+    if (existing) {
+      if (language !== existing.language) {
+        await db.retellWhatsAppSession.update({ where: { patientPhone }, data: { language } });
+      }
+    } else {
+      await db.retellWhatsAppSession.create({ data: { patientPhone, chatId: NO_CHAT_YET, language } });
+    }
+  }
+
+  const flowAction = typeof data.flow_action === "string" ? data.flow_action : "book";
+
+  switch (flowAction) {
+    case "book":
+      await handleBookingCompletion(patientPhone, data);
+      break;
+    case "reschedule":
+      await handleRescheduleCompletion(patientPhone, data);
+      break;
+    case "status_ack":
+    case "faq_ack":
+      await sendWhatsAppText(
+        patientPhone,
+        "Anything else? Message me anytime to book, check status, or reschedule an appointment."
+      ).catch((err) => console.error("Failed to send FAQ/status follow-up:", err));
+      break;
+    default:
+      break;
+  }
+}
+
+/**
+ * Creates a real, confirmed (or payment-held) appointment. The Flow's
+ * Doctor/Slot screens are backed by the Data Endpoint, so doctor_choice is
+ * already a real Doctor id and slot_choice is already a real slot's ISO
+ * start time.
+ */
+async function handleBookingCompletion(patientPhone: string, data: Record<string, unknown>) {
+  const patientName = typeof data.patient_name === "string" ? data.patient_name : null;
+  const doctorId = typeof data.doctor_choice === "string" ? data.doctor_choice : null;
+  if (!patientName || !doctorId) return;
+
+  const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
+  if (!doctor) {
+    console.error(`WhatsApp Flow completion: no doctor found for id "${doctorId}"`);
+    return;
+  }
+
+  const patientAgeRaw = typeof data.patient_age === "string" ? parseInt(data.patient_age, 10) : null;
+  const slotStartIso = typeof data.slot_choice === "string" && data.slot_choice !== "NONE" ? data.slot_choice : null;
+  const scheduledFor = slotStartIso ? new Date(slotStartIso) : null;
+  if (!scheduledFor) return;
+  const symptoms = typeof data.symptoms === "string" ? data.symptoms : null;
+  const patientLocation = typeof data.patient_location === "string" ? data.patient_location : null;
+  const patientGender = typeof data.patient_gender === "string" && data.patient_gender ? data.patient_gender : guessGenderFromName(patientName);
+
+  // WhatsApp keeps Ice Breaker suggestion chips tappable even after a
+  // booking completes — tapping one again replays the whole Flow. Treat a
+  // fresh "book" completion for the same phone + doctor as replacing their
+  // earlier active appointment, regardless of how the name was typed this
+  // time (see the reasoning kept from the earlier fix — matching a phone
+  // number to multiple family members would need per-name scoping, which
+  // this port deliberately trades off against not double-booking a single
+  // retyped name).
+  const existingActive = await db.appointment.findFirst({
+    where: { patientPhone, doctorId: doctor.id, status: { in: ["confirmed", "payment_pending"] } },
+  });
+  // If they already paid for that earlier appointment, the payment carries
+  // over to this replacement instead of charging them again below — the fee
+  // was for seeing this doctor, not for that specific Flow session. Never
+  // refund a carried-forward payment; only refund if it was NEVER actually
+  // paid (payment_pending held that never completed).
+  const alreadyPaidAmountPaise = existingActive?.paymentStatus === "paid" ? existingActive.paymentAmountPaise : null;
+  if (existingActive) {
+    if (alreadyPaidAmountPaise == null) {
+      const full = await db.appointment.findUnique({ where: { id: existingActive.id }, include: { doctor: { include: { user: true } } } });
+      if (full) await initiateRefundIfPaid(full);
+    }
+    await db.appointment.update({ where: { id: existingActive.id }, data: { status: "cancelled" } });
+  }
+
+  // A doctor with a real fee (and PhonePe actually configured) gets a
+  // hold-until-paid booking instead of an instant one. Skipped when
+  // carrying forward an already-paid amount from above — never charge the
+  // patient twice.
+  const needsPayment = alreadyPaidAmountPaise == null && doctor.consultationFee > 0 && isPhonePeConfigured();
+  const holdExpiresAt = needsPayment ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) : null;
+
+  let appointment;
+  try {
+    appointment = await db.appointment.create({
+      data: {
+        doctorId: doctor.id,
+        patientPhone,
+        patientName,
+        patientAge: patientAgeRaw != null && !Number.isNaN(patientAgeRaw) ? patientAgeRaw : null,
+        patientGender,
+        chiefComplaint: symptoms,
+        patientLocation,
+        scheduledFor,
+        slotMinutes: await findSlotMinutesForScheduledAt(doctor.id, scheduledFor),
+        tokenNumber: 0, // recomputed by confirmFlowBooking below
+        fee: doctor.consultationFee,
+        source: "whatsapp",
+        status: needsPayment ? "payment_pending" : "confirmed",
+        ...(needsPayment
+          ? { paymentStatus: "pending", paymentHoldExpiresAt: holdExpiresAt }
+          : alreadyPaidAmountPaise != null
+            ? { paymentStatus: "paid", paymentAmountPaise: alreadyPaidAmountPaise, paymentCompletedAt: new Date() }
+            : {}),
+      },
+    });
+  } catch (err) {
+    if (isSlotConflictError(err)) {
+      await sendWhatsAppText(
+        patientPhone,
+        `Sorry — that time slot with ${doctor.user.name} was just booked by someone else. Please message us again to pick a different time.`
+      ).catch((sendErr) => console.error("Failed to send slot-conflict text:", sendErr));
+      return;
+    }
+    throw err;
+  }
+
+  const replacedSlot = existingActive ? { scheduledFor: existingActive.scheduledFor } : undefined;
+
+  if (!needsPayment) {
+    await confirmFlowBooking(appointment.id, replacedSlot);
+    console.log(`WhatsApp Flow booking created: appointment ${appointment.id} with ${doctor.user.name}`);
+    return;
+  }
+
+  // Held pending payment: nothing genuinely booked until the payment-status
+  // sweep (src/lib/payments.ts) sees it paid and calls confirmFlowBooking
+  // itself, or cancels it on failure/hold-expiry.
+  try {
+    const amountPaise = doctor.consultationFee * 100;
+    const order = await createPhonePeOrder({
+      merchantOrderId: appointment.id,
+      amountPaise,
+      redirectUrl: `${appUrl()}/payment-complete`,
+      message: `Consultation fee for ${doctor.user.name}`,
+    });
+    // Store OUR OWN merchantOrderId (appointment.id), never PhonePe's own
+    // `order.orderId` — their status endpoint takes merchantOrderId.
+    await db.appointment.update({
+      where: { id: appointment.id },
+      data: { paymentAmountPaise: amountPaise, phonepeOrderId: appointment.id, paymentInitiatedAt: new Date() },
+    });
+
+    const doctorName = normalizeDoctorName(doctor.user.name);
+    const replacedNote = replacedSlot ? ` This replaces your earlier appointment, which is now cancelled.` : "";
+    await sendWhatsAppCtaUrl(
+      patientPhone,
+      `You're almost done! Please pay the consultation fee (₹${doctor.consultationFee}) to confirm your appointment with ${doctorName}.${replacedNote}\n\n` +
+        `This slot is held for ${PAYMENT_HOLD_MINUTES} minutes — if payment isn't completed by then, it'll be released.`,
+      `Pay Now ₹${doctor.consultationFee}`,
+      order.redirectUrl
+    ).catch((err) => console.error("Failed to send payment link button:", err));
+
+    console.log(`WhatsApp Flow booking held pending payment: appointment ${appointment.id} with ${doctor.user.name}`);
+  } catch (err) {
+    // PhonePe itself failed — never leave the patient with nothing; confirm
+    // the booking regardless of what happens with payment, then retry once.
+    console.error("Failed to initiate PhonePe payment for WhatsApp Flow booking, confirming instantly instead:", err);
+    await db.appointment.update({ where: { id: appointment.id }, data: { paymentStatus: null, paymentHoldExpiresAt: null } });
+    await confirmFlowBooking(appointment.id);
+    await retryPaymentAfterInstantConfirm(appointment.id, { name: doctor.user.name, consultationFee: doctor.consultationFee }, patientPhone);
+  }
+}
+
+/**
+ * The booking above is ALREADY confirmed by the time this runs — this only
+ * ever tries to still get the doctor paid; never touches the appointment's
+ * status/slot either way. One retry only, after a short delay.
+ */
+async function retryPaymentAfterInstantConfirm(appointmentId: string, doctor: { name: string; consultationFee: number }, patientPhone: string) {
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+
+  try {
+    const amountPaise = doctor.consultationFee * 100;
+    const order = await createPhonePeOrder({
+      merchantOrderId: appointmentId,
+      amountPaise,
+      redirectUrl: `${appUrl()}/payment-complete`,
+      message: `Consultation fee for ${doctor.name}`,
+    });
+    await db.appointment.update({
+      where: { id: appointmentId },
+      data: { paymentStatus: "pending", paymentAmountPaise: amountPaise, phonepeOrderId: appointmentId, paymentInitiatedAt: new Date() },
+    });
+
+    const doctorName = normalizeDoctorName(doctor.name);
+    await sendWhatsAppCtaUrl(
+      patientPhone,
+      `Your appointment is confirmed! We had a brief hiccup generating your payment link earlier — here it is now. ` +
+        `Please pay the consultation fee (₹${doctor.consultationFee}) for ${doctorName}.`,
+      `Pay Now ₹${doctor.consultationFee}`,
+      order.redirectUrl
+    ).catch((err) => console.error("Failed to send retried payment-link button:", err));
+
+    console.log(`WhatsApp Flow booking ${appointmentId}: payment retry succeeded after instant confirm`);
+  } catch (err) {
+    console.error(`WhatsApp Flow booking ${appointmentId}: payment retry also failed, flagging for doctor visibility:`, err);
+    await db.appointment.update({
+      where: { id: appointmentId },
+      data: { paymentSkipReason: "PhonePe was unreachable (network error) — booking confirmed without payment after two failed attempts." },
+    });
+  }
+}
+
+/** Applies a reschedule chosen on the RESCHEDULE_SLOT/RESCHEDULE_CONFIRM screens. */
+async function handleRescheduleCompletion(patientPhone: string, data: Record<string, unknown>) {
+  const appointmentId = typeof data.appointment_id === "string" ? data.appointment_id : null;
+  const newSlotIso = typeof data.new_slot_choice === "string" ? data.new_slot_choice : null;
+  if (!appointmentId || appointmentId === "NONE" || !newSlotIso || newSlotIso === "NONE") return;
+
+  const appointment = await db.appointment.findUnique({ where: { id: appointmentId }, include: { doctor: { include: { user: true } } } });
+  if (!appointment) {
+    console.error(`WhatsApp Flow reschedule: appointment "${appointmentId}" not found`);
+    return;
+  }
+
+  // If this booking was still awaiting payment, rescheduling must NOT
+  // silently confirm it — that would let a patient dodge payment entirely
+  // just by rescheduling instead of paying. Keep it held pending payment for
+  // the NEW time instead; only an already-paid (or never-payment-required)
+  // appointment goes straight to "confirmed" on reschedule.
+  //
+  // The `status === "cancelled"` half covers a distinct case: this row was
+  // already cancelled before it was ever paid (hold-expiry sweep, or the
+  // doctor cancelling while it was still unpaid) — it still needs a real
+  // payment on reschedule, same as if it were still "payment_pending".
+  //
+  // A THIRD case: paymentStatus is "paid" but refundStatus is "completed" or
+  // "pending" — the doctor cancelled a PAID appointment and that money
+  // already went back (or is going back) to the patient. Without this
+  // check, rescheduling would silently confirm a new time for free.
+  const wasRefunded = appointment.refundStatus === "completed" || appointment.refundStatus === "pending";
+  const wasUnpaidHold =
+    appointment.status === "payment_pending" ||
+    (appointment.status === "cancelled" && (appointment.paymentStatus === "failed" || appointment.paymentStatus === "pending" || wasRefunded));
+
+  const scheduledFor = new Date(newSlotIso);
+  let updated;
+  try {
+    updated = await db.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: wasUnpaidHold ? "payment_pending" : "confirmed",
+        scheduledFor,
+        slotMinutes: await findSlotMinutesForScheduledAt(appointment.doctor.id, scheduledFor),
+        ...(wasRefunded
+          ? {
+              paymentStatus: null,
+              refundStatus: null,
+              refundAmountPaise: null,
+              phonepeRefundId: null,
+              refundInitiatedAt: null,
+              refundCompletedAt: null,
+              refundFailureReason: null,
+            }
+          : {}),
+        ...(wasUnpaidHold ? { paymentHoldExpiresAt: new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) } : {}),
+      },
+    });
+  } catch (err) {
+    if (isSlotConflictError(err)) {
+      await sendWhatsAppText(
+        patientPhone,
+        `Sorry — that time slot with ${appointment.doctor.user.name} was just booked by someone else. Please message us again to pick a different time.`
+      ).catch((sendErr) => console.error("Failed to send slot-conflict text:", sendErr));
+      return;
+    }
+    throw err;
+  }
+
+  const doctorName = normalizeDoctorName(appointment.doctor.user.name);
+  const whenLabel = updated.scheduledFor.toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit", hour12: true });
+
+  if (wasUnpaidHold) {
+    // Nothing is confirmed yet — just a fresh payment link for the new time,
+    // mirroring handleBookingCompletion.
+    try {
+      const amountPaise = appointment.doctor.consultationFee * 100;
+      const merchantOrderId = `${updated.id}-r${Date.now()}`;
+      const order = await createPhonePeOrder({
+        merchantOrderId,
+        amountPaise,
+        redirectUrl: `${appUrl()}/payment-complete`,
+        message: `Consultation fee for ${doctorName}`,
+      });
+      await db.appointment.update({
+        where: { id: updated.id },
+        data: { paymentStatus: "pending", paymentAmountPaise: amountPaise, phonepeOrderId: merchantOrderId, paymentInitiatedAt: new Date() },
+      });
+
+      await sendWhatsAppCtaUrl(
+        patientPhone,
+        `Your appointment time has been moved to ${whenLabel}. Please pay the consultation fee (₹${appointment.doctor.consultationFee}) to confirm.\n\n` +
+          `This slot is held for ${PAYMENT_HOLD_MINUTES} minutes — if payment isn't completed by then, it'll be released.`,
+        `Pay Now ₹${appointment.doctor.consultationFee}`,
+        order.redirectUrl
+      ).catch((err) => console.error("Failed to send reschedule payment-link button:", err));
+    } catch (err) {
+      console.error("Failed to initiate PhonePe payment for rescheduled hold, confirming instantly instead:", err);
+      await db.appointment.update({ where: { id: updated.id }, data: { paymentStatus: null, paymentHoldExpiresAt: null } });
+      await confirmFlowBooking(updated.id);
+    }
+    console.log(`WhatsApp Flow reschedule: unpaid hold ${appointment.id} moved to ${scheduledFor.toISOString()}, payment still required`);
+    return;
+  }
+
+  // Recompute the token number for the new day, same as a fresh confirm.
+  await confirmFlowBooking(updated.id);
+
+  console.log(`WhatsApp Flow reschedule: appointment ${appointment.id} moved to ${scheduledFor.toISOString()}`);
+}

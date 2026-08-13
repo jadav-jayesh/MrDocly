@@ -25,6 +25,33 @@ export const env = createEnv({
      * deployment a config change instead of a code change.
      */
     PUBLIC_API_ALLOWED_ORIGINS: z.string().default(""),
+
+    /**
+     * WhatsApp Cloud API (Meta) — booking over WhatsApp, gated behind these
+     * six. All required: the webhook route is unreachable/unusable without
+     * a full set, so failing fast at boot beats a runtime 500 mid-flow.
+     */
+    WHATSAPP_VERIFY_TOKEN: z.string().min(1),
+    WHATSAPP_APP_SECRET: z.string().min(1),
+    WHATSAPP_ACCESS_TOKEN: z.string().min(1),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().min(1),
+    WHATSAPP_FLOW_ID: z.string().min(1),
+    WHATSAPP_FLOW_MODE: z.enum(["draft", "published"]).default("published"),
+
+    /**
+     * PhonePe Standard Checkout (v2) — consultation-fee payment over
+     * WhatsApp. Optional: payment is entirely additive (see
+     * isPhonePeConfigured() in src/lib/phonepe.ts) — leaving these unset
+     * just means every booking confirms instantly with no payment step,
+     * not a boot failure.
+     */
+    PHONEPE_CLIENT_ID: z.string().optional(),
+    PHONEPE_CLIENT_VERSION: z.string().optional(),
+    PHONEPE_CLIENT_SECRET: z.string().optional(),
+    PHONEPE_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+    /** Auth for src/app/api/payments/phonepe-webhook/route.ts — unset disables that route (401s everything), sweep polling still works. */
+    PHONEPE_WEBHOOK_USERNAME: z.string().optional(),
+    PHONEPE_WEBHOOK_PASSWORD: z.string().optional(),
   },
   experimental__runtimeEnv: {},
 });
