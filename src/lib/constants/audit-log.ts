@@ -1,0 +1,15 @@
+export const AUDIT_ACTION_FILTERS = [
+  { value: "all", label: "All actions (default)" },
+  { value: "login", label: "Login" },
+  { value: "register", label: "Doctor registered" },
+  { value: "doctor.verify", label: "Doctor verified" },
+  { value: "doctor.reject", label: "Doctor rejected" },
+  { value: "user.activate", label: "User reactivated" },
+  { value: "user.deactivate", label: "User deactivated" },
+  { value: "consultation.start", label: "Consultation started" },
+  { value: "consultation.complete", label: "Consultation completed" },
+  { value: "appointment.cancel", label: "Appointment cancelled" },
+  { value: "queue.present", label: "Patient presented" },
+  { value: "queue.skip", label: "Patient skipped" },
+  { value: "profile.update", label: "Profile updated" },
+] as const;

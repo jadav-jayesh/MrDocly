@@ -1,0 +1,473 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useTransition } from "react";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Stethoscope,
+  Building2,
+  Clock,
+  Wallet,
+  FileText,
+  UserRound,
+  Star,
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+} from "lucide-react";
+import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput } from "@/lib/validation/profile";
+import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
+import { updateProfileAction } from "@/lib/actions/profile";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent } from "@/components/ui/Card";
+import { Input, Select, Textarea, FieldLabel, FieldError } from "@/components/ui/Field";
+import { StatusBadge } from "@/components/ui/Badge";
+import { useToast } from "@/components/ui/Toast";
+import { LogoutButton } from "@/components/LogoutButton";
+import { cn } from "@/lib/cn";
+
+type DayAvailability = { enabled: boolean; start: string; end: string };
+
+/** Card header with an icon-plate — every other page in this app marks a
+ * section this way; the profile page's plain-text headers were the one
+ * place that didn't, which is exactly what read as unfinished. */
+function SectionHeader({
+  icon: Icon,
+  plate,
+  title,
+  description,
+  action,
+}: {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean; strokeWidth?: number }>;
+  plate: string;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex items-start gap-3">
+        <span className={`icon-plate size-9 shrink-0 ${plate}`}>
+          <Icon className="size-[18px]" aria-hidden strokeWidth={2} />
+        </span>
+        <div>
+          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+          {description ? <p className="mt-0.5 text-[12.5px] text-ink-muted">{description}</p> : null}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** JS's `Date.getDay()` is 0=Sunday; `DAYS` is Monday-first, so Sunday maps
+ * to the last index. Computed fresh on each call — not hoisted to module
+ * scope, which would freeze it at whatever day the server process (or the
+ * browser's JS bundle) happened to start on, not "today." */
+function todayKey(): (typeof DAYS)[number] {
+  const jsDay = new Date().getDay();
+  return DAYS[jsDay === 0 ? 6 : jsDay - 1] ?? "mon";
+}
+
+function isAvailableNow(availability: Record<string, DayAvailability>): boolean {
+  const today = availability[todayKey()];
+  if (!today?.enabled) return false;
+  const now = new Date();
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const [startH, startM] = today.start.split(":").map(Number);
+  const [endH, endM] = today.end.split(":").map(Number);
+  const startMinutes = (startH ?? 0) * 60 + (startM ?? 0);
+  const endMinutes = (endH ?? 0) * 60 + (endM ?? 0);
+  return minutesNow >= startMinutes && minutesNow < endMinutes;
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "");
+  return letters.join("") || "DR";
+}
+
+export function ProfileForm({
+  defaultValues,
+  verificationStatus,
+  rejectionReason,
+  verifiedAt,
+  createdAt,
+  rating,
+  reviewCount,
+}: {
+  defaultValues: ProfileInput;
+  verificationStatus: string;
+  rejectionReason: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+  rating: number | null;
+  reviewCount: number;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const { push } = useToast();
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    getValues,
+    reset,
+    formState: { errors, isDirty },
+  } = useForm<ProfileInput>({ resolver: zodResolver(profileSchema), defaultValues });
+
+  const values = watch();
+  const languages = values.languages ?? [];
+  const availability = (values.availability ?? {}) as Record<string, DayAvailability>;
+  const currentDayKey = todayKey();
+
+  // Computed only after mount — "is it available-now" depends on the
+  // visitor's clock, which the server rendering this page doesn't know,
+  // so this starts neutral and fills in client-side to avoid a hydration
+  // mismatch rather than guessing at render time.
+  const [availableNow, setAvailableNow] = useState<boolean | null>(null);
+  useEffect(() => {
+    setAvailableNow(isAvailableNow(availability));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(availability)]);
+
+  const completeness = (() => {
+    const checks = [
+      (values.clinicName ?? "").length > 0,
+      (values.about ?? "").length > 0,
+      languages.length > 0,
+      Object.values(availability).some((d) => d?.enabled),
+      (values.consultationFee ?? 0) > 0,
+    ];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  })();
+
+  const toggleLanguage = (lang: string) => {
+    const next = languages.includes(lang) ? languages.filter((l) => l !== lang) : [...languages, lang];
+    setValue("languages", next, { shouldDirty: true });
+  };
+
+  const copyMondayToWeekdays = () => {
+    const monday = getValues("availability.mon");
+    (["tue", "wed", "thu", "fri"] as const).forEach((day) => {
+      setValue(`availability.${day}`, { ...monday }, { shouldDirty: true });
+    });
+    push({ title: "Copied Monday's hours to Tue–Fri", variant: "success" });
+  };
+
+  const onSubmit = handleSubmit((data) => {
+    startTransition(async () => {
+      const result = await updateProfileAction(data);
+      if (result.success) {
+        push({ title: "Profile saved", variant: "success" });
+        reset(data); // clears isDirty so the sticky bar reflects the save
+      } else {
+        push({ title: "Couldn't save profile", description: result.error, variant: "error" });
+      }
+    });
+  });
+
+  return (
+    <form onSubmit={onSubmit} className="lg:grid lg:grid-cols-[1fr_21rem] lg:items-start lg:gap-6">
+      <div className="space-y-5 pb-4">
+        <Card>
+          <SectionHeader
+            icon={Stethoscope}
+            plate="icon-plate-brand"
+            title="Professional Verification"
+            action={<StatusBadge status={verificationStatus} />}
+          />
+          {verificationStatus === "rejected" && rejectionReason ? (
+            <div className="mx-5 mt-4 flex gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-4">
+              <AlertTriangle className="size-5 shrink-0 text-danger" aria-hidden />
+              <div>
+                <p className="text-[13.5px] font-semibold text-danger">Application rejected</p>
+                <p className="mt-0.5 text-[13.5px] text-ink-soft">{rejectionReason}</p>
+              </div>
+            </div>
+          ) : null}
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="name">Full name</FieldLabel>
+              <Input id="name" aria-invalid={!!errors.name} {...register("name")} />
+              <FieldError>{errors.name?.message}</FieldError>
+            </div>
+            <div>
+              <FieldLabel htmlFor="specialty">Primary specialization</FieldLabel>
+              <Select id="specialty" aria-invalid={!!errors.specialty} {...register("specialty")}>
+                {SPECIALTY_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <FieldLabel htmlFor="qualification">Qualification</FieldLabel>
+              <Input id="qualification" aria-invalid={!!errors.qualification} {...register("qualification")} />
+              <FieldError>{errors.qualification?.message}</FieldError>
+            </div>
+            <div>
+              <FieldLabel htmlFor="registrationNumber">Registration number</FieldLabel>
+              <Input
+                id="registrationNumber"
+                aria-invalid={!!errors.registrationNumber}
+                {...register("registrationNumber")}
+              />
+              <FieldError>{errors.registrationNumber?.message}</FieldError>
+            </div>
+            <div>
+              <FieldLabel htmlFor="yearsExperience">Years of experience</FieldLabel>
+              <Input id="yearsExperience" type="number" min={0} {...register("yearsExperience")} />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <SectionHeader icon={Building2} plate="icon-plate-accent" title="Practice Information" />
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="clinicName">Clinic</FieldLabel>
+              <Input id="clinicName" {...register("clinicName")} />
+            </div>
+            <div>
+              <FieldLabel htmlFor="city">City</FieldLabel>
+              <Input id="city" aria-invalid={!!errors.city} {...register("city")} />
+              <FieldError>{errors.city?.message}</FieldError>
+            </div>
+            <div className="sm:col-span-2">
+              <FieldLabel htmlFor="languages">Languages</FieldLabel>
+              <div className="flex flex-wrap gap-2">
+                {LANGUAGE_OPTIONS.map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => toggleLanguage(lang)}
+                    aria-pressed={languages.includes(lang)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                      languages.includes(lang)
+                        ? "border-brand bg-brand-soft text-brand"
+                        : "border-border-strong text-ink-soft hover:bg-surface-sunken",
+                    )}
+                  >
+                    {lang}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <SectionHeader
+            icon={Clock}
+            plate="icon-plate-success"
+            title="Availability"
+            description={`"Available today" on your public profile is calculated automatically from these hours and the current time.`}
+            action={
+              <Button type="button" size="sm" variant="secondary" onClick={copyMondayToWeekdays}>
+                <Copy className="size-3.5" aria-hidden />
+                Copy Mon → Fri
+              </Button>
+            }
+          />
+          <CardContent className="space-y-2.5">
+            {DAYS.map((day) => {
+              const dayValue = availability[day];
+              const isToday = day === currentDayKey;
+              return (
+                <div
+                  key={day}
+                  className={cn(
+                    "flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors",
+                    dayValue?.enabled ? "border-border" : "border-border bg-surface-sunken/50",
+                    isToday && "ring-1 ring-brand/30",
+                  )}
+                >
+                  <label className="flex w-32 shrink-0 items-center gap-2 text-[13.5px] font-medium text-ink">
+                    <Controller
+                      control={control}
+                      name={`availability.${day}.enabled`}
+                      render={({ field }) => (
+                        <input
+                          type="checkbox"
+                          checked={field.value}
+                          onChange={(e) => field.onChange(e.target.checked)}
+                          className="size-4 accent-[var(--brand)]"
+                        />
+                      )}
+                    />
+                    {DAY_LABELS[day]}
+                    {isToday ? <span className="text-[11px] font-semibold text-brand">Today</span> : null}
+                  </label>
+                  {/* w-40 + tighter side padding — the default .field padding
+                      left the AM/PM segment of the native 12-hour time
+                      picker clipped at the box edge; this gives it room. */}
+                  <Input
+                    type="time"
+                    className="w-40 px-2.5"
+                    disabled={!dayValue?.enabled}
+                    {...register(`availability.${day}.start`)}
+                  />
+                  <span className="text-ink-muted">to</span>
+                  <Input
+                    type="time"
+                    className="w-40 px-2.5"
+                    disabled={!dayValue?.enabled}
+                    {...register(`availability.${day}.end`)}
+                  />
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <SectionHeader icon={Wallet} plate="icon-plate-warning" title="Commercial Details" />
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="consultationFee">Consultation fee (₹)</FieldLabel>
+              <Input id="consultationFee" type="number" min={0} {...register("consultationFee")} />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <SectionHeader icon={FileText} plate="icon-plate-brand" title="About" />
+          <CardContent>
+            <Textarea
+              rows={4}
+              placeholder="A short note patients see on your public profile…"
+              {...register("about")}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <SectionHeader icon={UserRound} plate="icon-plate-danger" title="Account" />
+          <CardContent className="flex items-center justify-between gap-3">
+            <p className="text-[13.5px] text-ink-muted">Sign out of MrDocly on this device.</p>
+            {/* The header's sign-out shortcut is desktop-only (`hidden sm:inline-flex`);
+                this is the only sign-out affordance on mobile, where there's no
+                other menu surface for it. */}
+            <LogoutButton />
+          </CardContent>
+        </Card>
+
+        {/* Sticky save bar — nested inside this column (not a grid sibling)
+            so its sticky range is bounded by this column's own height: it
+            stays pinned to the viewport bottom for as long as you're
+            scrolling through editable content, then scrolls away once you
+            pass the last card, instead of floating detached below
+            everything or only "sticking" for a few pixels. */}
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:px-5 lg:shadow-[var(--edge-light),var(--shadow-soft)]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[12.5px] text-ink-muted">{isDirty ? "Unsaved changes" : "All changes saved"}</p>
+            <Button type="submit" disabled={isPending || !isDirty}>
+              {isPending ? "Saving…" : "Save changes"}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Sticky sidebar: completeness, verification status, and a live
+          preview of what a patient sees — all three update as you type,
+          nothing here waits for a save to reflect your edits. */}
+      <aside className="mt-5 space-y-5 lg:sticky lg:top-6 lg:mt-0">
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold text-ink-soft">Profile completeness</p>
+            <p className="text-[13px] font-bold tabular-nums text-brand">{completeness}%</p>
+          </div>
+          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface-sunken">
+            <div
+              className="h-full rounded-full bg-brand transition-all duration-500"
+              style={{ width: `${completeness}%` }}
+            />
+          </div>
+          {completeness < 100 ? (
+            <p className="mt-2.5 text-[12px] text-ink-muted">
+              Add a clinic, bio, language, fee, and weekly hours to complete your profile.
+            </p>
+          ) : (
+            <p className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-success">
+              <CheckCircle2 className="size-3.5" aria-hidden />
+              Your profile is fully filled out.
+            </p>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold text-ink-soft">Verification</p>
+            <StatusBadge status={verificationStatus} />
+          </div>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-muted">
+            {verificationStatus === "verified" && verifiedAt
+              ? `Verified on ${new Date(verifiedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`
+              : verificationStatus === "rejected"
+                ? "Update the fields our team flagged, then reach out to support to request another review."
+                : `Submitted on ${new Date(createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}. Typically reviewed within one business day.`}
+          </p>
+        </Card>
+
+        <Card className="overflow-hidden p-5">
+          <p className="mb-3 text-[13px] font-semibold text-ink-soft">Patient-facing preview</p>
+          <div className="flex items-start gap-3">
+            <div className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-[15px] font-bold text-brand">
+              {initials(values.name || "Dr")}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-[14.5px] font-semibold text-ink">{values.name || "Your name"}</p>
+              <p className="truncate text-[12.5px] text-ink-muted">{values.specialty}</p>
+              <div className="mt-1 flex items-center gap-1">
+                {reviewCount > 0 && rating ? (
+                  <>
+                    <Star className="size-3.5 fill-warning text-warning" aria-hidden />
+                    <span className="text-[12px] font-medium text-ink">{rating.toFixed(1)}</span>
+                    <span className="text-[11px] text-ink-faint">({reviewCount})</span>
+                  </>
+                ) : (
+                  <span className="text-[11px] font-medium text-ink-faint">No reviews yet</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3.5 space-y-1.5 text-[12.5px] text-ink-soft">
+            <p>{values.clinicName || "Clinic not set"} · {values.city || "City not set"}</p>
+            <p>{languages.length > 0 ? languages.join(", ") : "No languages selected"}</p>
+            <p className="font-medium text-ink">₹{values.consultationFee || 0} consultation fee</p>
+          </div>
+
+          <div
+            className={cn(
+              "mt-3.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold",
+              availableNow === null
+                ? "bg-surface-sunken text-ink-faint"
+                : availableNow
+                  ? "bg-success-soft text-success"
+                  : "bg-surface-sunken text-ink-muted",
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                availableNow ? "bg-success" : "bg-ink-faint",
+              )}
+            />
+            {availableNow === null ? "Checking availability…" : availableNow ? "Available today" : "Not available right now"}
+          </div>
+
+          {values.about ? (
+            <p className="mt-3.5 line-clamp-3 text-[12.5px] leading-relaxed text-ink-soft">{values.about}</p>
+          ) : null}
+        </Card>
+      </aside>
+    </form>
+  );
+}

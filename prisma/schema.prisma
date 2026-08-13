@@ -1,0 +1,218 @@
+// MrDocly doctor panel — data model.
+//
+// SQLite for local dev (`DATABASE_URL="file:./dev.db"`), Postgres for
+// production — swap `provider` below and nothing else needs to change.
+// That's only true because this schema deliberately avoids native Postgres
+// enums and arrays in favour of validated strings / JSON-encoded columns
+// (`status String`, `languages String // JSON array`, etc.) — SQLite has
+// neither, so using them here would mean a real migration, not a one-liner,
+// the day this moves to Postgres.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A login identity, shared across the doctor panel and the admin console
+/// (two apps, one User table) — `role` distinguishes "doctor" from
+/// "admin". `active` is the account-level kill switch: `getCurrentUser()`
+/// in both apps' session.ts treats an inactive user's session as invalid
+/// on every request, not just at their next login, so admin deactivation
+/// takes effect immediately rather than "next time they'd have to log in
+/// anyway."
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("doctor")
+  name         String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  doctor   Doctor?
+  sessions Session[]
+
+  @@index([email])
+}
+
+/// Opaque bearer token, hashed at rest — the session ID a client holds in
+/// its cookie is never the same string stored here, so a DB read alone
+/// can't be replayed as a valid session. `revokedAt` is what makes "log out
+/// everywhere" and forced invalidation on password change possible, which
+/// a stateless JWT can't do without rotating the signing key for everyone.
+model Session {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+/// The public-facing professional profile — what the marketing site's
+/// "verified, shareable public profile" claim actually points at.
+model Doctor {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  specialty           String
+  qualification        String
+  registrationNumber   String
+  city                 String
+  clinicName           String?
+  consultationFee      Int      @default(0)
+  yearsExperience      Int      @default(0)
+  /// JSON-encoded string array, e.g. ["English","Hindi","Gujarati"] — not a
+  /// native array, for the SQLite-now/Postgres-later swap noted above.
+  languages            String   @default("[]")
+  about                String?
+  /// JSON-encoded weekly hours, e.g. {"mon":[["09:00","13:00"]], ...}.
+  availability         String   @default("{}")
+  /// Profile photo, surfaced on the public doctor listing. Nullable and
+  /// expected to stay null for most rows: there is no upload flow yet, and
+  /// the public API's consumers render an initials avatar when it is null
+  /// rather than substituting a stock portrait of someone who isn't this
+  /// doctor. A URL rather than a blob — the file belongs on object storage
+  /// or the app's own /public, not in a row that gets read on every list.
+  photoUrl             String?
+
+  /// "pending" | "verified" | "rejected" — a string, not a Prisma enum, for
+  /// the same swap-safety reason as elsewhere in this schema.
+  verificationStatus String    @default("pending")
+  verifiedAt         DateTime?
+
+  /// Set only on the most recent "rejected" decision — the full history of
+  /// every verify/reject decision (including prior reasons) lives in
+  /// AuditLog, not here. This field is just "why does this doctor currently
+  /// see a rejection banner," which by definition only needs the latest one.
+  rejectionReason String?
+  reviewedAt      DateTime?
+  /// Admin User.id who made the most recent verify/reject decision. No FK
+  /// relation on purpose — the admin app and doctor panel app run separate
+  /// Prisma clients against the same DB, and a relation here would force
+  /// the reverse side to exist on User in both schemas identically.
+  reviewedById    String?
+
+  rating      Float?
+  reviewCount Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  appointments   Appointment[]
+  consultations  Consultation[]
+
+  @@index([verificationStatus])
+}
+
+/// A booked slot. Patients don't have accounts in this system (booking
+/// happens over WhatsApp, a separate product surface) — their details are
+/// captured directly on the appointment rather than through a Patient/User
+/// relation.
+model Appointment {
+  id       String @id @default(cuid())
+  doctorId String
+  doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  patientName   String
+  patientPhone  String
+  patientAge    Int?
+  patientGender String?
+  chiefComplaint String?
+
+  /// Per-doctor, per-day token number — recomputed from real rows rather
+  /// than trusted as a stored value that could drift; kept as a column for
+  /// fast reads, but the source of truth is always "count of today's
+  /// confirmed-or-later appointments for this doctor, ordered by time."
+  tokenNumber   Int
+  scheduledFor  DateTime
+  fee           Int      @default(0)
+
+  /// "requested" | "confirmed" | "in_consultation" | "completed" |
+  /// "cancelled" | "payment_pending"
+  status String @default("requested")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  consultation Consultation?
+
+  @@index([doctorId, scheduledFor])
+  @@index([doctorId, status])
+}
+
+/// The clinical record for one appointment. Subjective/Objective/
+/// Assessment/Plan is a real SOAP note, not a single free-text box — a
+/// deliberate structure choice, matching how the reference product's own
+/// consultation workspace is shaped.
+model Consultation {
+  id            String      @id @default(cuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  doctorId      String
+  doctor        Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  subjective String?
+  objective  String?
+  assessment String?
+  plan       String?
+  doctorNotes String?
+
+  /// JSON-encoded array of { drug, dosage, frequency, durationDays, notes }.
+  prescription String @default("[]")
+
+  consultationSummary String?
+
+  /// "draft" | "completed"
+  status      String    @default("draft")
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([doctorId])
+}
+
+/// One row per state-changing action on anything patient- or
+/// consultation-related. Not optional for a medical-adjacent app — without
+/// this there's no trail for "who looked at / changed this record, when."
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String?
+  action       String
+  resourceType String
+  resourceId   String?
+  ipAddress    String?
+  metadata     String?  @default("{}")
+  createdAt    DateTime @default(now())
+
+  @@index([actorUserId])
+  @@index([resourceType, resourceId])
+}
+
+/// Backs the login rate limiter — a Postgres/SQLite-native sliding window
+/// instead of an external Redis dependency the project doesn't otherwise
+/// need. Rows older than the window are cheap to prune periodically; not
+/// pruning them just costs disk, never correctness.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ipAddress String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+}
