@@ -157,6 +157,7 @@ test.describe("admin console", () => {
   test("signing out clears the session so the console redirects again", async ({ page }) => {
     await login(page);
     await page.getByRole("button", { name: /sign out/i }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /sign out/i }).click();
     await expect(page).toHaveURL(/\/login$/);
 
     await page.goto("/admin");

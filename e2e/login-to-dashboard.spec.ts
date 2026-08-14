@@ -26,7 +26,7 @@ test.describe("login → dashboard", () => {
     await page.getByRole("button", { name: /sign in/i }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: /today.s overview/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^today$/i })).toBeVisible();
 
     // Seeded stat cards render with real counts, not empty/placeholder state.
     await expect(page.getByText("Total Patients")).toBeVisible();
@@ -65,6 +65,7 @@ test.describe("login → dashboard", () => {
     await page.goto("/dashboard/profile");
     const accountCard = page.locator(".card", { has: page.getByRole("heading", { name: "Account" }) });
     await accountCard.getByRole("button", { name: /sign out/i }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /sign out/i }).click();
     await expect(page).toHaveURL(/\/login$/);
 
     await page.goto("/dashboard");
