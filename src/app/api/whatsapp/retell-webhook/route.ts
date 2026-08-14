@@ -467,7 +467,17 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
           ...(needsPayment
             ? { paymentStatus: "pending", paymentHoldExpiresAt: holdExpiresAt }
             : alreadyPaidAmountPaise != null
-              ? { paymentStatus: "paid", paymentAmountPaise: alreadyPaidAmountPaise, paymentCompletedAt: new Date() }
+              ? {
+                  paymentStatus: "paid",
+                  paymentAmountPaise: alreadyPaidAmountPaise,
+                  paymentCompletedAt: new Date(),
+                  // Carry the original payment's commission snapshot across
+                  // with the payment itself — this is the same money, just
+                  // moved to the replacement row, so it must not be re-rated
+                  // at today's rate (nor left null and vanish from earnings).
+                  commissionPercent: existingActive?.commissionPercent ?? null,
+                  commissionAmountPaise: existingActive?.commissionAmountPaise ?? null,
+                }
               : {}),
         },
       });

@@ -2,7 +2,7 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, MessageCircle } from "lucide-react";
+import { Mail, MessageCircle, Percent } from "lucide-react";
 import { platformSettingsSchema, type PlatformSettingsInput } from "@/lib/validation/settings";
 import { updatePlatformSettingsAction } from "@/lib/actions/settings";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -22,7 +22,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
   const onSubmit = handleSubmit(async (data) => {
     const result = await updatePlatformSettingsAction(data);
     if (result.success) {
-      push({ title: "Support contact updated", variant: "success" });
+      push({ title: "Settings saved", variant: "success" });
     } else {
       if (result.fieldErrors) {
         for (const [field, message] of Object.entries(result.fieldErrors)) {
@@ -70,6 +70,45 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
             <FieldError>{errors.supportWhatsapp?.message}</FieldError>
           </div>
         </CardContent>
+
+        <div className="border-y border-border px-5 py-4">
+          <h2 className="text-[15px] font-semibold text-ink">Commission</h2>
+          <p className="mt-0.5 text-[13px] text-ink-muted">
+            Charged on every doctor who has no rate of their own. Set a doctor&apos;s individual rate from
+            their profile under Doctor Management.
+          </p>
+        </div>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="defaultCommissionPercent">
+              <span className="inline-flex items-center gap-1.5">
+                <Percent className="size-3.5" aria-hidden />
+                Default commission
+              </span>
+            </FieldLabel>
+            <div className="relative">
+              <Input
+                id="defaultCommissionPercent"
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                inputMode="decimal"
+                className="pr-8"
+                aria-invalid={!!errors.defaultCommissionPercent}
+                {...register("defaultCommissionPercent")}
+              />
+              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] text-ink-faint">
+                %
+              </span>
+            </div>
+            <FieldError>{errors.defaultCommissionPercent?.message}</FieldError>
+            <p className="mt-1.5 text-[12px] text-ink-muted">
+              Applies to future payments only — already-captured payments keep the rate that applied at the time.
+            </p>
+          </div>
+        </CardContent>
+
         <div className="flex justify-end border-t border-border px-5 py-4">
           <Button type="submit" disabled={isSubmitting || !isDirty}>
             {isSubmitting ? "Saving…" : "Save changes"}

@@ -3,6 +3,15 @@ import { db } from "@/lib/db";
 import { sendWhatsAppText, sendWhatsAppButtons } from "@/lib/whatsapp-api";
 import { getPhonePeOrderStatus, isPhonePeConfigured } from "@/lib/phonepe";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
+import { commissionPaise, resolveCommission } from "@/lib/commission";
+
+/**
+ * Only reached if the settings row somehow doesn't exist yet — every read
+ * path upserts it (src/lib/data/settings.ts), so this is a belt-and-braces
+ * value that keeps a payment from being booked with no commission at all.
+ * Kept in sync with `PlatformSettings.defaultCommissionPercent`'s default.
+ */
+const DEFAULT_COMMISSION_PERCENT = 10;
 
 // The REAL fix for instant confirmation is PhonePe's own webhook
 // (src/app/api/payments/phonepe-webhook/route.ts) pushing the moment payment
@@ -38,9 +47,24 @@ export async function applyPhonePeResult(appointment: PendingAppointment, result
   const isHeldFlowBooking = appointment.status === "payment_pending";
 
   if (result.state === "COMPLETED") {
+    // Stamp the commission that applies RIGHT NOW. Recomputing it later from
+    // the doctor's current rate would silently rewrite what past visits
+    // earned every time an admin renegotiates a rate.
+    const settings = await db.platformSettings.findUnique({ where: { id: "default" } });
+    const { percent } = resolveCommission(
+      appointment.doctor.commissionPercent,
+      settings?.defaultCommissionPercent ?? DEFAULT_COMMISSION_PERCENT,
+    );
+    const amountPaise = appointment.paymentAmountPaise ?? 0;
+
     const { count } = await db.appointment.updateMany({
       where: { id: appointment.id, paymentStatus: "pending" },
-      data: { paymentStatus: "paid", paymentCompletedAt: new Date() },
+      data: {
+        paymentStatus: "paid",
+        paymentCompletedAt: new Date(),
+        commissionPercent: percent,
+        commissionAmountPaise: commissionPaise(amountPaise, percent),
+      },
     });
     if (count === 0) return false; // already resolved by the other path
 

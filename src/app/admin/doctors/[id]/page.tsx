@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getDoctorById } from "@/lib/data/doctors";
+import { getPlatformSettings } from "@/lib/data/settings";
 import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
 import { adminUpdateDoctorProfileAction } from "@/lib/actions/doctors";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { DoctorActions } from "@/components/admin/DoctorActions";
 import { ProfileForm } from "@/app/dashboard/profile/ProfileForm";
+import { DoctorCommissionCard } from "@/components/admin/DoctorCommissionCard";
 
 export const metadata: Metadata = { title: "Doctor — MrDocly Admin" };
 export const dynamic = "force-dynamic";
@@ -34,7 +36,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function DoctorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const doctor = await getDoctorById(id);
+  const [doctor, settings] = await Promise.all([getDoctorById(id), getPlatformSettings()]);
   if (!doctor) notFound();
 
   const languages = parseJson<string[]>(doctor.languages, []);
@@ -109,6 +111,12 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
       />
 
       <div className="mx-auto max-w-3xl space-y-5">
+        <DoctorCommissionCard
+          doctorId={doctor.id}
+          commissionPercent={doctor.commissionPercent}
+          defaultCommissionPercent={settings.defaultCommissionPercent}
+        />
+
         <Card>
           <div className="border-b border-border px-5 py-4">
             <h2 className="text-[15px] font-semibold text-ink">Review history</h2>

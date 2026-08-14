@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 import { rejectDoctorSchema } from "@/lib/validation/doctors";
 import { profileSchema } from "@/lib/validation/profile";
+import { doctorCommissionSchema } from "@/lib/validation/settings";
 import type { ActionResult } from "@/lib/actions/types";
 
 /**
@@ -142,5 +143,51 @@ export async function rejectDoctorAction(input: unknown): Promise<ActionResult> 
   revalidatePath("/admin/users");
   revalidatePath(`/admin/doctors/${doctorId}`);
   revalidatePath("/admin");
+  return { success: true };
+}
+
+/**
+ * Sets — or clears — this doctor's platform commission override.
+ *
+ * An empty `commissionPercent` clears the override so the doctor falls back
+ * to `PlatformSettings.defaultCommissionPercent`; `0` is a real negotiated
+ * zero-commission rate and is stored as such. Only ever affects FUTURE
+ * payments: captured ones carry their own snapshot (see
+ * `Appointment.commissionPercent`).
+ */
+export async function setDoctorCommissionAction(input: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = doctorCommissionSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path[0];
+      if (typeof key === "string" && !fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return { success: false, error: "Check the highlighted fields.", fieldErrors };
+  }
+  const { doctorId, commissionPercent } = parsed.data;
+  const nextPercent = commissionPercent === "" ? null : commissionPercent;
+
+  const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
+  if (!doctor) return { success: false, error: "Doctor not found." };
+
+  await db.doctor.update({ where: { id: doctorId }, data: { commissionPercent: nextPercent } });
+
+  await logAudit({
+    actorUserId: admin.id,
+    action: "doctor.commission_update",
+    resourceType: "Doctor",
+    resourceId: doctorId,
+    ipAddress: await getClientIp(),
+    metadata: {
+      doctorName: doctor.user.name,
+      from: doctor.commissionPercent,
+      to: nextPercent,
+    },
+  });
+
+  revalidatePath(`/admin/doctors/${doctorId}`);
+  revalidatePath("/admin/settings");
   return { success: true };
 }

@@ -1,4 +1,16 @@
 import { z } from "zod";
+import { MAX_COMMISSION_PERCENT } from "@/lib/commission";
+
+/** Shared by the global default and the per-doctor override — one rule, so the two can never drift apart. */
+const commissionPercentSchema = z.coerce
+  .number({ invalid_type_error: "Enter a number" })
+  .min(0, "Commission can't be negative")
+  .max(MAX_COMMISSION_PERCENT, `Commission can't exceed ${MAX_COMMISSION_PERCENT}%`)
+  // Money splits are quoted to at most two decimals; anything finer is a
+  // typo, and silently rounding it would hide that from the admin.
+  .refine((v) => Number.isInteger(Math.round(v * 100)) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, {
+    message: "Use at most 2 decimal places",
+  });
 
 export const platformSettingsSchema = z.object({
   supportEmail: z.string().trim().toLowerCase().email("Enter a valid email address"),
@@ -10,5 +22,17 @@ export const platformSettingsSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+  defaultCommissionPercent: commissionPercentSchema,
 });
-export type PlatformSettingsInput = z.infer<typeof platformSettingsSchema>;
+export type PlatformSettingsInput = z.input<typeof platformSettingsSchema>;
+
+/**
+ * Per-doctor override. An empty string means "clear the override and go back
+ * to inheriting the global default" — distinct from 0, which is a real
+ * negotiated zero-commission rate.
+ */
+export const doctorCommissionSchema = z.object({
+  doctorId: z.string().min(1),
+  commissionPercent: z.union([z.literal(""), commissionPercentSchema]),
+});
+export type DoctorCommissionInput = z.input<typeof doctorCommissionSchema>;

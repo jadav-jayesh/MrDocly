@@ -22,6 +22,7 @@ export default async function SettingsPage() {
           defaultValues={{
             supportEmail: settings.supportEmail,
             supportWhatsapp: settings.supportWhatsapp,
+            defaultCommissionPercent: settings.defaultCommissionPercent,
           }}
         />
       </div>

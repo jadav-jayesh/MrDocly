@@ -73,6 +73,12 @@ model Doctor {
   city               String
   clinicName         String?
   consultationFee    Int     @default(0)
+  /// Platform commission for THIS doctor, as a percent of the consultation
+  /// fee. Deliberately nullable: null means "inherit
+  /// PlatformSettings.defaultCommissionPercent", which is what keeps a
+  /// global rate change applying to every non-overridden doctor instead of
+  /// having to rewrite every row. Resolved via src/lib/commission.ts.
+  commissionPercent  Float?
   yearsExperience    Int     @default(0)
   /// JSON-encoded string array, e.g. ["English","Hindi","Gujarati"] — not a
   /// native array, for the SQLite-now/Postgres-later swap noted above.
@@ -208,6 +214,14 @@ model Appointment {
   /// retry — booking is still confirmed either way (never leave the patient
   /// with nothing), but this distinguishes that case from a genuine free visit.
   paymentSkipReason    String?
+
+  /// Commission SNAPSHOT, stamped once when payment is captured (see
+  /// applyPhonePeResult in src/lib/payments.ts). Deliberately copied onto the
+  /// row rather than recomputed from the doctor's current rate at read time:
+  /// changing a doctor's commission must not silently rewrite what past,
+  /// already-settled visits earned.
+  commissionPercent     Float?
+  commissionAmountPaise Int?
 
   /// PhonePe refund, mirroring the payment fields' own pattern — triggered
   /// when a paid appointment is cancelled. See RefundEvent for the
@@ -377,5 +391,11 @@ model PlatformSettings {
   id               String   @id @default("default")
   supportEmail     String   @default("support@mrdocly.test")
   supportWhatsapp  String   @default("+910000000000")
+
+  /// Platform commission (percent of the consultation fee) charged to any
+  /// doctor who has no explicit override of their own. See
+  /// `Doctor.commissionPercent` and src/lib/commission.ts.
+  defaultCommissionPercent Float @default(10)
+
   updatedAt        DateTime @updatedAt
 }
