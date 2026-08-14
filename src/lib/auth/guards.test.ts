@@ -38,9 +38,9 @@ beforeEach(() => {
 });
 
 describe("requireAdmin", () => {
-  it("redirects to /login when there is no session", async () => {
+  it("clears the stale cookie when there is no session, rather than looping via /login", async () => {
     getCurrentUserMock.mockResolvedValue(null);
-    await expect(requireAdmin()).rejects.toThrow("REDIRECT:/login");
+    await expect(requireAdmin()).rejects.toThrow("REDIRECT:/api/auth/session-expired");
   });
 
   it("redirects to /login for a non-admin role (e.g. a doctor's session cookie landing here)", async () => {
@@ -55,9 +55,9 @@ describe("requireAdmin", () => {
 });
 
 describe("requireDoctor", () => {
-  it("redirects to /login when there is no session", async () => {
+  it("clears the stale cookie when there is no session, rather than looping via /login", async () => {
     getCurrentUserMock.mockResolvedValue(null);
-    await expect(requireDoctor()).rejects.toThrow("REDIRECT:/login");
+    await expect(requireDoctor()).rejects.toThrow("REDIRECT:/api/auth/session-expired");
   });
 
   it("redirects to /login for a non-doctor role (e.g. an admin's session cookie landing here)", async () => {
@@ -65,9 +65,11 @@ describe("requireDoctor", () => {
     await expect(requireDoctor()).rejects.toThrow("REDIRECT:/login");
   });
 
-  it("redirects to /login when the account has no linked doctorId (IDOR guard at the account level)", async () => {
+  it("clears the cookie when the account has no linked doctorId (IDOR guard at the account level)", async () => {
+    // A doctor-role account with no Doctor row is a broken account, not a
+    // wrong-role one, so it takes the same cookie-clearing path as no session.
     getCurrentUserMock.mockResolvedValue({ ...verifiedDoctor, doctorId: null });
-    await expect(requireDoctor()).rejects.toThrow("REDIRECT:/login");
+    await expect(requireDoctor()).rejects.toThrow("REDIRECT:/api/auth/session-expired");
   });
 
   it("redirects to /pending-verification for an unverified doctor", async () => {
@@ -82,9 +84,9 @@ describe("requireDoctor", () => {
 });
 
 describe("requireDoctorAccount", () => {
-  it("redirects to /login when there is no session", async () => {
+  it("clears the stale cookie when there is no session, rather than looping via /login", async () => {
     getCurrentUserMock.mockResolvedValue(null);
-    await expect(requireDoctorAccount()).rejects.toThrow("REDIRECT:/login");
+    await expect(requireDoctorAccount()).rejects.toThrow("REDIRECT:/api/auth/session-expired");
   });
 
   it("allows an unverified doctor through", async () => {
