@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<title>Reminders sent automatically</title>
+<circle cx="32" cy="32" r="20" fill="#ECFDF5"/>
+<path d="M21 42h22l-3-6.5V27a8 8 0 0 0-16 0v8.5L21 42Z" fill="white" stroke="#16A34A" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M28 47h8" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M18 30.5c0-2.7.8-5.2 2.2-7.2M46 30.5c0-2.7-.8-5.2-2.2-7.2" stroke="#16A34A" stroke-width="1.9" stroke-linecap="round" opacity=".75"/>
+</svg>

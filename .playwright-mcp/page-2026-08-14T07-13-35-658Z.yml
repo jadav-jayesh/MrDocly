@@ -1,0 +1,443 @@
+- generic [ref=f15e2]:
+  - link "Skip to content" [ref=f15e3] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f15e4]:
+    - generic [ref=f15e5]:
+      - link "MrDocly — home" [ref=f15e6] [cursor=pointer]:
+        - /url: "#top"
+        - generic [ref=f15e7]: MrDocly
+      - generic [ref=f15e8]:
+        - link "Book on WhatsApp" [ref=f15e9] [cursor=pointer]:
+          - /url: https://wa.me/919876543210?text=Hi%20MrDocly%2C%20I'd%20like%20to%20book%20an%20appointment.
+        - link "Doctor Login" [ref=f15e12] [cursor=pointer]:
+          - /url: http://localhost:3000/login
+        - button "Open menu" [ref=f15e13]
+  - main [ref=f15e15]:
+    - generic [ref=f15e18]:
+      - generic [ref=f15e20]:
+        - paragraph [ref=f15e21]: No app. No forms. Just WhatsApp.
+        - heading "A Smarter Way to Book Your Doctor on WhatsApp." [level=1] [ref=f15e25]:
+          - generic [ref=f15e26]: A Smarter Way to
+          - generic [ref=f15e27]: Book Your Doctor
+          - generic [ref=f15e28]: on WhatsApp.
+        - paragraph [ref=f15e29]: Patients simply message MrDocly on WhatsApp. Our assistant understands what they need, finds the right doctor, checks availability, and handles the booking — no app, no forms, no account.
+        - generic [ref=f15e30]:
+          - link "Book on WhatsApp" [ref=f15e31] [cursor=pointer]:
+            - /url: https://wa.me/919876543210?text=Hi%20MrDocly%2C%20I'd%20like%20to%20book%20an%20appointment.
+          - link "See how it works" [ref=f15e34] [cursor=pointer]:
+            - /url: "#how-it-works"
+        - list [ref=f15e37]:
+          - listitem [ref=f15e38]: No app
+          - listitem [ref=f15e41]: No forms
+          - listitem [ref=f15e47]: No account
+          - listitem [ref=f15e53]: Verified doctors
+          - listitem [ref=f15e57]: Hindi · Gujarati · English
+      - generic [ref=f15e62]:
+        - generic "MrDocly WhatsApp booking demo, playing automatically" [ref=f15e63]:
+          - generic [ref=f15e68]:
+            - generic [ref=f15e70]: 9:41
+            - generic [ref=f15e83]:
+              - generic [ref=f15e84]: MrDocly
+              - generic [ref=f15e85]: Online
+            - generic [ref=f15e94]:
+              - paragraph [ref=f15e95]: Today
+              - generic [ref=f15e97]:
+                - paragraph [ref=f15e98]: Hi
+                - paragraph [ref=f15e99]: 11:24 AM
+        - generic [ref=f15e124]:
+          - paragraph [ref=f15e126]: Scan to start on WhatsApp
+          - paragraph [ref=f15e136]: Open WhatsApp, scan and start chatting.
+    - generic [ref=f15e139]:
+      - generic [ref=f15e140]: Trusted by patients
+      - generic [ref=f15e148]: Secure & private
+      - generic [ref=f15e154]: Verified doctors only
+      - generic [ref=f15e160]: Instant confirmations
+      - generic [ref=f15e165]: Reminders on WhatsApp
+    - generic [ref=f15e171]:
+      - generic [ref=f15e172]:
+        - paragraph [ref=f15e173]: How it works
+        - heading "From one WhatsApp message to a confirmed appointment" [level=2] [ref=f15e174]
+      - list [ref=f15e175]:
+        - listitem [ref=f15e176]:
+          - generic [ref=f15e180]: "01"
+          - heading "Patient starts on WhatsApp" [level=3] [ref=f15e181]
+          - paragraph [ref=f15e182]: Scan the QR code or click the button.
+        - listitem [ref=f15e183]:
+          - generic [ref=f15e187]: "02"
+          - heading "MrDocly understands the request" [level=3] [ref=f15e188]
+          - paragraph [ref=f15e189]: Our assistant collects the right details.
+        - listitem [ref=f15e190]:
+          - generic [ref=f15e196]: "03"
+          - heading "Find the right doctor" [level=3] [ref=f15e197]
+          - paragraph [ref=f15e198]: We match with the right specialist and check availability.
+        - listitem [ref=f15e199]:
+          - generic [ref=f15e203]: "04"
+          - heading "Choose a slot" [level=3] [ref=f15e204]
+          - paragraph [ref=f15e205]: Patient picks a convenient day and time.
+        - listitem [ref=f15e206]:
+          - generic [ref=f15e210]: "05"
+          - heading "Confirm & pay" [level=3] [ref=f15e211]
+          - paragraph [ref=f15e212]: Confirm the appointment and complete the payment.
+        - listitem [ref=f15e213]:
+          - generic [ref=f15e218]: "06"
+          - heading "Appointment confirmed" [level=3] [ref=f15e219]
+          - paragraph [ref=f15e220]: We send confirmation and reminders on WhatsApp.
+    - generic [ref=f15e222]:
+      - generic [ref=f15e223]:
+        - paragraph [ref=f15e224]: Top doctors on MrDocly
+        - heading "Consult India's top verified doctors" [level=2] [ref=f15e226]
+        - paragraph [ref=f15e227]: Experienced. Trusted. Just a message away.
+      - generic [ref=f15e228]:
+        - button "All Specialties" [pressed] [ref=f15e229] [cursor=pointer]
+        - link "View all doctors" [ref=f15e230] [cursor=pointer]:
+          - /url: http://localhost:3000/doctors
+      - generic [ref=f15e233]:
+        - generic [ref=f15e234]:
+          - button "Scroll to previous doctors" [disabled] [ref=f15e235]
+          - button "Scroll to more doctors" [disabled] [ref=f15e238]
+        - region "Verified doctors" [ref=f15e241]:
+          - listitem [ref=f15e242]
+          - listitem [ref=f15e253]
+          - listitem [ref=f15e264]
+          - listitem [ref=f15e275]
+      - paragraph [ref=f15e290]:
+        - text: All doctors are verified and experienced professionals. Your health is in safe hands.
+        - link "Know more about verification" [ref=f15e291] [cursor=pointer]:
+          - /url: "#faq"
+    - generic [ref=f15e294]:
+      - generic [ref=f15e296]:
+        - generic [ref=f15e300]:
+          - generic [ref=f15e301]: MrDocly
+          - generic [ref=f15e302]: Hi
+          - generic [ref=f15e303]: Choose your language, then your city.
+          - generic [ref=f15e304]: English · Nadiad
+          - generic [ref=f15e305]: Dr. Chetan J Shah, General Surgeon · ₹600
+          - generic [ref=f15e306]: Tuesday 5:15 PM
+          - generic [ref=f15e307]: "Confirmed. Token #5."
+        - generic [ref=f15e311]:
+          - paragraph [ref=f15e312]: For Patients
+          - heading "Everything happens in WhatsApp." [level=3] [ref=f15e313]
+          - list [ref=f15e314]:
+            - listitem [ref=f15e315]: No app to download
+            - listitem [ref=f15e319]: No registration
+            - listitem [ref=f15e323]: Find the right doctor
+            - listitem [ref=f15e327]: See available slots
+            - listitem [ref=f15e331]: Know consultation fee
+            - listitem [ref=f15e335]: Book in a few messages
+            - listitem [ref=f15e339]: Get confirmation instantly
+            - listitem [ref=f15e343]: Receive reminders
+          - link "Book on WhatsApp" [ref=f15e347] [cursor=pointer]:
+            - /url: https://wa.me/919876543210?text=Book%20on%20WhatsApp
+      - generic [ref=f15e351]:
+        - generic [ref=f15e352]:
+          - paragraph [ref=f15e353]: For Doctors & Clinics
+          - heading "Manage your clinic with ease." [level=3] [ref=f15e354]
+          - list [ref=f15e355]:
+            - listitem [ref=f15e356]: Set working days & hours
+            - listitem [ref=f15e360]: Manage availability
+            - listitem [ref=f15e364]: Set consultation fee
+            - listitem [ref=f15e368]: View all bookings
+            - listitem [ref=f15e372]: Patient details & history
+            - listitem [ref=f15e376]: Manage appointments
+            - listitem [ref=f15e380]: Track earnings
+            - listitem [ref=f15e384]: Everything in one dashboard
+          - link "For Doctors" [ref=f15e388] [cursor=pointer]:
+            - /url: /doctor
+        - generic [ref=f15e391]:
+          - generic [ref=f15e392]:
+            - generic [ref=f15e393]: MrDocly
+            - generic [ref=f15e395]: Dashboard
+            - generic [ref=f15e402]: Appointments
+            - generic [ref=f15e407]: Availability
+            - generic [ref=f15e414]: Services & Fees
+            - generic [ref=f15e419]: Earnings
+            - generic [ref=f15e424]: Settings
+            - generic [ref=f15e429]: Logout
+          - generic [ref=f15e434]:
+            - generic [ref=f15e435]:
+              - paragraph [ref=f15e436]: Welcome Dr. Chetan
+              - paragraph [ref=f15e437]: Here's what's happening today.
+            - generic [ref=f15e439]:
+              - generic [ref=f15e440]:
+                - paragraph [ref=f15e441]: Today
+                - paragraph [ref=f15e442]: "12"
+              - generic [ref=f15e444]:
+                - paragraph [ref=f15e445]: Upcoming
+                - paragraph [ref=f15e446]: "18"
+              - generic [ref=f15e447]:
+                - paragraph [ref=f15e448]: Completed
+                - paragraph [ref=f15e449]: "36"
+              - generic [ref=f15e450]:
+                - paragraph [ref=f15e451]: Earnings
+                - paragraph [ref=f15e452]: ₹24,500
+                - paragraph [ref=f15e453]: This Month
+            - generic [ref=f15e454]:
+              - paragraph [ref=f15e455]: Upcoming Appointments
+              - table [ref=f15e456]:
+                - caption [ref=f15e457]: Illustration of the doctor dashboard's upcoming appointments table.
+                - rowgroup [ref=f15e458]:
+                  - row [ref=f15e459]:
+                    - columnheader "Time" [ref=f15e460]
+                    - columnheader "Patient" [ref=f15e461]
+                    - columnheader "Speciality" [ref=f15e462]
+                    - columnheader "Amount" [ref=f15e463]
+                    - columnheader "Status" [ref=f15e464]
+                - rowgroup [ref=f15e465]:
+                  - row [ref=f15e466]:
+                    - cell "10:30 AM" [ref=f15e467]
+                    - cell "Riya Sharma" [ref=f15e468]
+                    - cell "General Surgery" [ref=f15e469]
+                    - cell "₹600" [ref=f15e470]
+                    - cell "Confirmed" [ref=f15e471]
+                  - row [ref=f15e473]:
+                    - cell "12:15 PM" [ref=f15e474]
+                    - cell "Kajal Shah" [ref=f15e475]
+                    - cell "General Surgery" [ref=f15e476]
+                    - cell "₹600" [ref=f15e477]
+                    - cell "Confirmed" [ref=f15e478]
+                  - row [ref=f15e480]:
+                    - cell "04:30 PM" [ref=f15e481]
+                    - cell "Neha Desai" [ref=f15e482]
+                    - cell "General Surgery" [ref=f15e483]
+                    - cell "₹600" [ref=f15e484]
+                    - cell "Pending" [ref=f15e485]
+              - generic [ref=f15e487]: View All Appointments
+    - generic [ref=f15e492]:
+      - paragraph [ref=f15e494]: How it works
+      - generic [ref=f15e495]:
+        - generic [ref=f15e496]:
+          - heading "Six messages. That’s the whole booking." [level=2] [ref=f15e497]:
+            - generic [ref=f15e498]: Six messages.
+            - generic [ref=f15e499]: That’s the whole booking.
+          - paragraph [ref=f15e500]: Chat on WhatsApp. We’ll take care of the rest.
+          - paragraph [ref=f15e501]:
+            - generic [ref=f15e502]: No app
+            - generic [ref=f15e503]: ·
+            - generic [ref=f15e504]: No forms
+            - generic [ref=f15e505]: ·
+            - generic [ref=f15e506]: Just results
+        - list [ref=f15e507]:
+          - listitem [ref=f15e508]:
+            - generic [ref=f15e509]:
+              - generic [ref=f15e510]: "1"
+              - heading "You message" [level=3] [ref=f15e511]
+              - generic [ref=f15e512]:
+                - paragraph [ref=f15e513]: Hi, I need to see a dermatologist tomorrow.
+                - paragraph [ref=f15e514]:
+                  - generic [ref=f15e515]: 10:30 AM
+            - paragraph [ref=f15e519]: You tell us what you need
+          - listitem [ref=f15e520]:
+            - generic [ref=f15e521]:
+              - generic [ref=f15e522]: "2"
+              - heading "MrDocly understands" [level=3] [ref=f15e523]
+              - generic [ref=f15e524]:
+                - paragraph [ref=f15e525]: Sure! I’ll help you find the best dermatologist available.
+                - paragraph [ref=f15e526]:
+                  - generic [ref=f15e527]: 10:30 AM
+            - paragraph [ref=f15e528]: Our AI assistant gets it
+          - listitem [ref=f15e529]:
+            - generic [ref=f15e530]:
+              - generic [ref=f15e531]: "3"
+              - heading "We find the right doctor" [level=3] [ref=f15e532]
+              - generic [ref=f15e533]:
+                - paragraph [ref=f15e534]:
+                  - text: Here’s
+                  - strong [ref=f15e535]: Dr. Priya Shah
+                  - text: ", Dermatologist with 8+ years experience."
+                - paragraph [ref=f15e536]:
+                  - generic [ref=f15e537]: 10:31 AM
+            - paragraph [ref=f15e538]: Matched to your need
+          - listitem [ref=f15e539]:
+            - generic [ref=f15e540]:
+              - generic [ref=f15e541]: "4"
+              - heading "You choose a time slot" [level=3] [ref=f15e542]
+              - generic [ref=f15e543]:
+                - paragraph [ref=f15e544]: Tomorrow, 6:30 PM works for you?
+                - paragraph [ref=f15e545]:
+                  - generic [ref=f15e546]: 10:31 AM
+            - paragraph [ref=f15e547]: Pick a time that suits you
+          - listitem [ref=f15e548]:
+            - generic [ref=f15e549]:
+              - generic [ref=f15e550]: "5"
+              - heading "We confirm & book" [level=3] [ref=f15e551]
+              - generic [ref=f15e552]:
+                - paragraph [ref=f15e553]:
+                  - generic [ref=f15e554]: Appointment confirmed
+                - paragraph [ref=f15e558]: Tomorrow, 6:30 PM with Dr. Priya Shah
+                - paragraph [ref=f15e559]:
+                  - generic [ref=f15e560]: 10:32 AM
+            - paragraph [ref=f15e561]: Instant confirmation
+          - listitem [ref=f15e562]:
+            - generic [ref=f15e563]:
+              - generic [ref=f15e564]: "6"
+              - heading "We remind you" [level=3] [ref=f15e565]
+              - generic [ref=f15e566]:
+                - paragraph [ref=f15e567]: "Reminder: Your appointment is tomorrow at 6:30 PM"
+                - paragraph [ref=f15e568]:
+                  - generic [ref=f15e569]: 9:00 AM
+            - paragraph [ref=f15e570]: We keep you on track
+      - generic [ref=f15e571]:
+        - generic [ref=f15e572]:
+          - paragraph [ref=f15e573]: Secure. Private. Always.
+          - paragraph [ref=f15e574]: Your conversations and personal data are 100% safe with us.
+        - link "Book on WhatsApp" [ref=f15e575] [cursor=pointer]:
+          - /url: https://wa.me/919876543210?text=Hi%20MrDocly%2C%20I'd%20like%20to%20book%20an%20appointment.
+    - generic [ref=f15e582]:
+      - generic [ref=f15e583]:
+        - paragraph [ref=f15e584]: Before MrDocly
+        - generic [ref=f15e586]:
+          - heading "Booking a doctor is harder than it should be." [level=3] [ref=f15e587]
+          - list [ref=f15e588]:
+            - listitem [ref=f15e589]: Missed WhatsApp enquiries
+            - listitem [ref=f15e593]: Manual availability checks
+            - listitem [ref=f15e597]: Phone calls and back & forth
+            - listitem [ref=f15e601]: Manual appointment reminders
+            - listitem [ref=f15e605]: Time consuming for staff & doctors
+      - generic [ref=f15e621]:
+        - paragraph [ref=f15e622]: With MrDocly
+        - generic [ref=f15e624]:
+          - heading "MrDocly automates the booking journey." [level=3] [ref=f15e625]
+          - list [ref=f15e626]:
+            - listitem [ref=f15e627]: Never miss a WhatsApp enquiry
+            - listitem [ref=f15e631]: Availability checked instantly
+            - listitem [ref=f15e635]: Booking confirmed in minutes
+            - listitem [ref=f15e639]: Automated reminders on WhatsApp
+            - listitem [ref=f15e643]: More time for patient care
+    - generic [ref=f15e667]:
+      - generic [ref=f15e668]:
+        - paragraph [ref=f15e669]: One appointment. Two experiences.
+        - heading "Same appointment, seen from both sides." [level=2] [ref=f15e670]
+        - paragraph [ref=f15e671]: Patient books on WhatsApp. Doctor sees it instantly in the portal.
+      - generic [ref=f15e672]:
+        - generic [ref=f15e673]:
+          - paragraph [ref=f15e674]: Patient on WhatsApp
+          - generic [ref=f15e678]:
+            - generic [ref=f15e679]:
+              - paragraph [ref=f15e680]: Dr. Chetan J Shah
+              - paragraph [ref=f15e681]: General Surgeon
+              - list [ref=f15e682]:
+                - listitem [ref=f15e683]: Tue, 11 Aug · 5:15 PM
+                - listitem [ref=f15e687]: "Token #5"
+                - listitem [ref=f15e690]: ₹600 Consultation · Paid
+              - generic [ref=f15e694]: Confirmed
+            - generic [ref=f15e697]:
+              - generic [ref=f15e698]: MrDocly
+              - generic [ref=f15e699]: Tuesday 5:15 PM
+              - generic [ref=f15e700]: Confirm Booking
+              - generic [ref=f15e701]: Pay ₹600 to confirm. Slot held 10 min.
+              - generic [ref=f15e702]: Paid ₹600
+              - generic [ref=f15e703]: "Confirmed. Token #5."
+        - generic [ref=f15e708]:
+          - paragraph [ref=f15e709]: Doctor on Portal
+          - generic [ref=f15e714]:
+            - paragraph [ref=f15e715]: New Booking
+            - generic [ref=f15e716]:
+              - generic [ref=f15e717]:
+                - term [ref=f15e718]: Patient
+                - definition [ref=f15e719]: Riya Sharma
+              - generic [ref=f15e720]:
+                - term [ref=f15e721]: Date
+                - definition [ref=f15e722]: 11 Aug 2026
+              - generic [ref=f15e723]:
+                - term [ref=f15e724]: Time
+                - definition [ref=f15e725]: 5:15 PM
+              - generic [ref=f15e726]:
+                - term [ref=f15e727]: Token
+                - definition [ref=f15e728]: "#5"
+            - generic [ref=f15e729]:
+              - generic [ref=f15e730]:
+                - term [ref=f15e731]: Amount
+                - definition [ref=f15e732]: ₹600
+              - generic [ref=f15e733]:
+                - term [ref=f15e734]: Status
+                - definition [ref=f15e735]:
+                  - generic [ref=f15e736]: Confirmed
+    - generic [ref=f15e741]:
+      - generic [ref=f15e742]:
+        - paragraph [ref=f15e743]: One experience. Three languages.
+        - heading "Same appointment experience in your preferred language." [level=2] [ref=f15e744]
+      - generic [ref=f15e745]:
+        - generic [ref=f15e749]:
+          - generic [ref=f15e750]: हिंदी
+          - generic [ref=f15e751]: Hindi
+        - generic [ref=f15e753]:
+          - generic [ref=f15e754]: ગુજરાતી
+          - generic [ref=f15e755]: Gujarati
+        - generic [ref=f15e761]:
+          - generic [ref=f15e762]: English
+          - generic [ref=f15e763]: English
+    - generic [ref=f15e765]:
+      - generic [ref=f15e766]:
+        - paragraph [ref=f15e767]: Where we're live
+        - heading "Where we're live" [level=2] [ref=f15e771]
+        - paragraph [ref=f15e772]: Nadiad today. The rest of Gujarat is next.
+      - generic [ref=f15e773]:
+        - generic [ref=f15e776]:
+          - heading "Nadiad" [level=3] [ref=f15e777]
+          - generic [ref=f15e778]: Live Now
+          - paragraph [ref=f15e782]: We are live and serving patients in Nadiad.
+        - generic [ref=f15e783]:
+          - heading "Coming soon to Gujarat" [level=3] [ref=f15e784]
+          - list [ref=f15e785]:
+            - listitem [ref=f15e786]:
+              - generic [ref=f15e788]: Ahmedabad
+            - listitem [ref=f15e789]:
+              - generic [ref=f15e791]: Vadodara
+            - listitem [ref=f15e792]:
+              - generic [ref=f15e794]: Gandhinagar
+            - listitem [ref=f15e795]:
+              - generic [ref=f15e797]: Anand
+            - listitem [ref=f15e798]:
+              - generic [ref=f15e800]: Surat
+    - generic [ref=f15e802]:
+      - heading "Frequently asked questions" [level=2] [ref=f15e803]
+      - generic [ref=f15e804]:
+        - generic [ref=f15e805]:
+          - group [ref=f15e806]:
+            - generic "How does MrDocly work for clinics?" [ref=f15e807] [cursor=pointer]
+          - group [ref=f15e810]:
+            - generic "Can I manage multiple doctors?" [ref=f15e811] [cursor=pointer]
+          - group [ref=f15e814]:
+            - generic "How do patients book?" [ref=f15e815] [cursor=pointer]
+          - group [ref=f15e818]:
+            - generic "Is payment integration available?" [ref=f15e819] [cursor=pointer]
+        - generic [ref=f15e822]:
+          - group [ref=f15e823]:
+            - generic "Can I set my consultation fees?" [ref=f15e824] [cursor=pointer]
+          - group [ref=f15e827]:
+            - generic "Is there any setup cost?" [ref=f15e828] [cursor=pointer]
+          - group [ref=f15e831]:
+            - generic "Can I block time slots?" [ref=f15e832] [cursor=pointer]
+          - group [ref=f15e835]:
+            - generic "Will patients get reminders?" [ref=f15e836] [cursor=pointer]
+        - generic [ref=f15e839]:
+          - group [ref=f15e840]:
+            - generic "What details do I get for each booking?" [ref=f15e841] [cursor=pointer]
+          - group [ref=f15e844]:
+            - generic "Can I export my bookings?" [ref=f15e845] [cursor=pointer]
+          - group [ref=f15e848]:
+            - generic "Is it secure and private?" [ref=f15e849] [cursor=pointer]
+          - group [ref=f15e852]:
+            - generic "How do I get started?" [ref=f15e853] [cursor=pointer]
+    - generic [ref=f15e859]:
+      - generic [ref=f15e863]:
+        - heading "Your next appointment could start with one WhatsApp message." [level=2] [ref=f15e864]
+        - paragraph [ref=f15e865]: Simpler for patients. Smarter for clinics.
+      - generic [ref=f15e866]:
+        - link "Book on WhatsApp Now" [ref=f15e867] [cursor=pointer]:
+          - /url: https://wa.me/919876543210?text=Hi%20MrDocly%2C%20I'd%20like%20to%20book%20an%20appointment.
+        - link "For Doctors & Clinics" [ref=f15e870] [cursor=pointer]:
+          - /url: /doctor
+  - contentinfo [ref=f15e873]:
+    - generic [ref=f15e874]:
+      - paragraph [ref=f15e875]: © MrDocly
+      - navigation "Legal" [ref=f15e876]:
+        - link "Privacy Policy" [ref=f15e877] [cursor=pointer]:
+          - /url: "#"
+        - link "Terms of Service" [ref=f15e878] [cursor=pointer]:
+          - /url: "#"
+        - link "Data Security" [ref=f15e879] [cursor=pointer]:
+          - /url: "#"
+        - link "Doctor login" [ref=f15e880] [cursor=pointer]:
+          - /url: http://localhost:3000/login
+      - paragraph [ref=f15e881]: Made withfor better healthcare

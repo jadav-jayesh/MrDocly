@@ -1,0 +1,63 @@
+<!--
+  Source of record for client/public/brand/og-image.png (1200x630).
+
+  No social platform renders SVG in a link preview, so the OG card has to be a
+  raster. Keeping the source here makes the next change a re-render rather than
+  an archaeology dig — every previous drift came from the card carrying its own
+  stale copy of an identity the site had already moved on from. The identity is
+  now typographic: the wordmark is set as text, and no badge or glyph appears on
+  the card.
+
+  To regenerate:
+    1. cp scripts/og-image.source.html client/public/__og-tmp.html
+    2. with the dev server up, screenshot the .card element at a 1200x630
+       viewport -> client/public/brand/og-image.png
+    3. rm client/public/__og-tmp.html
+
+  Inter is pulled from Google Fonts, matching index.html — render online or the
+  card falls back to a system face and the metrics shift.
+-->
+<title>og</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { width: 1200px; height: 630px; overflow: hidden; }
+  .card {
+    width: 1200px; height: 630px; position: relative;
+    background: linear-gradient(115deg, #F7FBFD 0%, #F2F9F5 46%, #DFF3E7 100%);
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    padding: 78px 88px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .rail { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: #16A34A; }
+  .lockup { display: flex; align-items: center; margin-bottom: 46px; }
+  .name { font-size: 46px; font-weight: 800; letter-spacing: -0.035em; color: #0F172A; }
+  h1 { font-size: 76px; line-height: 1.06; font-weight: 800; letter-spacing: -0.038em; color: #0F172A; }
+  h1 em { font-style: normal; color: #16A34A; }
+  p { margin-top: 26px; font-size: 27px; line-height: 1.45; font-weight: 500; color: #475569; max-width: 900px; }
+  ul { list-style: none; display: flex; gap: 14px; margin-top: 42px; }
+  li {
+    display: flex; align-items: center; gap: 10px; background: #fff;
+    border: 1px solid rgb(15 23 42 / 0.07); border-radius: 999px;
+    padding: 13px 24px; font-size: 21px; font-weight: 700; color: #0F172A;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  }
+  li b { width: 9px; height: 9px; border-radius: 50%; background: #16A34A; }
+</style>
+<div class="card">
+  <span class="rail"></span>
+
+  <div class="lockup">
+    <span class="name">MrDocly</span>
+  </div>
+
+  <h1>Book your doctor <em>on WhatsApp.</em></h1>
+  <p>Patients message. MrDocly finds the doctor, checks availability and books the slot.</p>
+
+  <ul>
+    <li><b></b>No app</li>
+    <li><b></b>No forms</li>
+    <li><b></b>No account</li>
+    <li><b></b>Hindi · Gujarati · English</li>
+  </ul>
+</div>

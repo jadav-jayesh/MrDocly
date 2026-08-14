@@ -1,0 +1,253 @@
+- generic [ref=f1e4]:
+  - link "Skip to content" [ref=f1e5] [cursor=pointer]:
+    - /url: "#doctor-main"
+  - banner [ref=f1e6]:
+    - generic [ref=f1e7]:
+      - link "MrDocly — MrDocly for doctors, home" [ref=f1e8] [cursor=pointer]:
+        - /url: /doctor
+        - generic [ref=f1e17]: MrDocly
+        - generic [ref=f1e18]: — MrDocly for doctors, home
+      - navigation "Primary" [ref=f1e19]:
+        - link "For Patients" [ref=f1e20] [cursor=pointer]:
+          - /url: /
+        - link "For Doctors" [ref=f1e21] [cursor=pointer]:
+          - /url: /doctor
+        - link "Pricing" [ref=f1e23] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "How it works" [ref=f1e24] [cursor=pointer]:
+          - /url: "#how-it-works"
+        - button "Resources" [ref=f1e26]
+      - generic [ref=f1e29]:
+        - link "Log in" [ref=f1e30] [cursor=pointer]:
+          - /url: http://localhost:3000/login
+        - link "Sign up free" [ref=f1e31] [cursor=pointer]:
+          - /url: http://localhost:3000/register
+  - main [ref=f1e32]:
+    - generic [ref=f1e33]:
+      - generic [ref=f1e34]:
+        - paragraph [ref=f1e35]: Built for Doctors, Loved by Patients
+        - heading "Run your practice. We’ll handle the bookings." [level=1] [ref=f1e36]:
+          - generic [ref=f1e37]: Run your practice.
+          - generic [ref=f1e38]: We’ll handle the
+          - generic [ref=f1e39]: bookings.
+        - paragraph [ref=f1e40]: MrDocly is your smart WhatsApp assistant that helps you get more patients, save time, and grow your practice — effortlessly.
+        - list [ref=f1e41]:
+          - listitem [ref=f1e42]: Get more confirmed appointments
+          - listitem [ref=f1e46]: No more no-shows
+          - listitem [ref=f1e50]: Automated reminders & follow-ups
+          - listitem [ref=f1e54]: Focus on what matters — your patients
+        - generic [ref=f1e58]:
+          - link "Get started free" [ref=f1e59] [cursor=pointer]:
+            - /url: http://localhost:3000/register
+          - link [ref=f1e62] [cursor=pointer]:
+            - /url: "#how-it-works"
+        - generic [ref=f1e68]:
+          - generic [ref=f1e69]: Trusted by 1,000+ doctorsacross India
+          - img "Rated 5 out of 5 by doctors" [ref=f1e70]
+      - generic [ref=f1e83]:
+        - img "A doctor at a laptop reviewing the appointments MrDocly booked for him." [ref=f1e84]
+        - generic [ref=f1e85]:
+          - generic [ref=f1e90]:
+            - generic [ref=f1e91]: MrDocly Assistant
+            - generic [ref=f1e96]: Online
+          - generic [ref=f1e97]:
+            - generic [ref=f1e98]:
+              - generic [ref=f1e99]: 👋 Hello! I need a dermatologist appointment.
+              - generic [ref=f1e100]: 10:30 AM
+            - generic [ref=f1e101]:
+              - generic [ref=f1e102]: Sure! We have available slots tomorrow.
+              - generic [ref=f1e103]: 10:30 AM
+            - generic [ref=f1e104]:
+              - generic [ref=f1e105]: 📅 Booked for Tomorrow, 6:30 PM with Dr. Priya Shah.
+              - generic [ref=f1e106]: 10:31 AM
+            - generic [ref=f1e107]:
+              - generic [ref=f1e108]: ✅ Appointment confirmed. See you tomorrow!
+              - generic [ref=f1e109]: 10:31 AM
+        - generic [ref=f1e111]:
+          - generic [ref=f1e112]: Today’s Appointments
+          - generic [ref=f1e113]: "12"
+          - generic [ref=f1e114]: Confirmed
+    - list [ref=f1e119]:
+      - listitem [ref=f1e120]:
+        - generic [ref=f1e121]:
+          - generic [ref=f1e122]: Secure & Private
+          - generic [ref=f1e123]: Your data is safe and encrypted
+      - listitem [ref=f1e124]:
+        - generic [ref=f1e125]:
+          - generic [ref=f1e126]: No More No-Shows
+          - generic [ref=f1e127]: Smart reminders keep patients on track
+      - listitem [ref=f1e128]:
+        - generic [ref=f1e129]:
+          - generic [ref=f1e130]: Verified Patients
+          - generic [ref=f1e131]: Real patients, serious appointments
+      - listitem [ref=f1e132]:
+        - generic [ref=f1e133]:
+          - generic [ref=f1e134]: Works on WhatsApp
+          - generic [ref=f1e135]: No app to download for your patients
+    - generic [ref=f1e137]:
+      - generic [ref=f1e140]:
+        - generic [ref=f1e141]:
+          - generic [ref=f1e142]: MrDocly
+          - generic [ref=f1e152]:
+            - generic [ref=f1e153]: Overview
+            - generic [ref=f1e160]: Today’s Patients
+            - generic [ref=f1e167]: Current Queue
+            - generic [ref=f1e172]: Consultation History
+            - generic [ref=f1e178]: Practice Profile
+            - generic [ref=f1e183]: Settings
+        - generic [ref=f1e188]:
+          - generic [ref=f1e189]: Today’s overview
+          - generic [ref=f1e190]: Thursday, 13 August
+          - generic [ref=f1e191]:
+            - generic [ref=f1e192]:
+              - generic [ref=f1e193]: "12"
+              - generic [ref=f1e194]: Total Patients
+            - generic [ref=f1e195]:
+              - generic [ref=f1e196]: "8"
+              - generic [ref=f1e197]: Completed
+            - generic [ref=f1e198]:
+              - generic [ref=f1e199]: "1"
+              - generic [ref=f1e200]: In Consultation
+            - generic [ref=f1e201]:
+              - generic [ref=f1e202]: "2"
+              - generic [ref=f1e203]: Pending
+          - generic [ref=f1e204]:
+            - generic [ref=f1e205]:
+              - generic [ref=f1e206]: Upcoming appointments
+              - generic [ref=f1e207]: View all
+            - generic [ref=f1e208]:
+              - generic [ref=f1e209]:
+                - generic [ref=f1e210]: 10:30 AM
+                - generic [ref=f1e211]: Rohan Patel
+                - generic [ref=f1e212]: Dermatology
+                - generic [ref=f1e213]: ₹700
+                - generic [ref=f1e214]: Confirmed
+              - generic [ref=f1e215]:
+                - generic [ref=f1e216]: 12:15 PM
+                - generic [ref=f1e217]: Kajal Shah
+                - generic [ref=f1e218]: Dermatology
+                - generic [ref=f1e219]: ₹700
+                - generic [ref=f1e220]: Confirmed
+              - generic [ref=f1e221]:
+                - generic [ref=f1e222]: 02:00 PM
+                - generic [ref=f1e223]: Mehul Vyas
+                - generic [ref=f1e224]: Dermatology
+                - generic [ref=f1e225]: ₹700
+                - generic [ref=f1e226]: Pending
+          - generic [ref=f1e227]:
+            - generic [ref=f1e228]:
+              - generic [ref=f1e229]: Today’s earnings
+              - generic [ref=f1e230]: ₹24,500
+              - generic [ref=f1e231]: +12% from yesterday
+            - generic [ref=f1e235]:
+              - generic [ref=f1e236]: Patient satisfaction
+              - generic [ref=f1e237]: 4.8/5
+              - generic [ref=f1e238]: Based on 120 reviews
+      - generic [ref=f1e251]:
+        - paragraph [ref=f1e252]: Your practice, supercharged
+        - heading "Everything you need, in one place." [level=2] [ref=f1e253]:
+          - generic [ref=f1e254]: Everything you need,
+          - generic [ref=f1e255]: in one place.
+        - paragraph [ref=f1e256]: From managing appointments to tracking earnings, MrDocly gives you complete control — in a few clicks.
+        - list [ref=f1e257]:
+          - listitem [ref=f1e258]: Smart dashboard with everything at a glance
+          - listitem [ref=f1e262]: Manage availability and consultation fees
+          - listitem [ref=f1e266]: Track patients, visits & consultation history
+          - listitem [ref=f1e270]: Automated WhatsApp reminders
+          - listitem [ref=f1e274]: Grow your practice with less effort
+        - link "Explore dashboard" [ref=f1e278] [cursor=pointer]:
+          - /url: http://localhost:3000/register
+    - generic [ref=f1e281]:
+      - generic [ref=f1e282]:
+        - paragraph [ref=f1e283]: How it works
+        - heading "Simple for you. Effortless for your patients." [level=2] [ref=f1e284]
+      - list [ref=f1e285]:
+        - listitem [ref=f1e286]:
+          - generic [ref=f1e287]: "1"
+          - generic [ref=f1e288]: Patient messagesyou on WhatsApp
+        - listitem [ref=f1e289]:
+          - generic [ref=f1e293]: "2"
+          - generic [ref=f1e294]: MrDocly understands& collects details
+        - listitem [ref=f1e295]:
+          - generic [ref=f1e299]: "3"
+          - generic [ref=f1e300]: Patient books a slotthat suits them
+        - listitem [ref=f1e301]:
+          - generic [ref=f1e305]: "4"
+          - generic [ref=f1e306]: Reminders sentautomatically
+        - listitem [ref=f1e307]:
+          - generic [ref=f1e311]: "5"
+          - generic [ref=f1e312]: You see the confirmedappointment
+    - generic [ref=f1e314]:
+      - region [ref=f1e315]:
+        - generic [ref=f1e316]:
+          - heading "Loved by doctors and their patients" [level=2] [ref=f1e317]:
+            - generic [ref=f1e318]: Loved by doctors
+            - generic [ref=f1e319]: and their patients
+          - paragraph [ref=f1e320]: Join thousands of doctors who are growing their practice with MrDocly.
+          - generic [ref=f1e321]:
+            - generic [ref=f1e322]:
+              - definition [ref=f1e323]: 4.8/5
+              - term [ref=f1e324]: Doctor rating
+              - img "Rated 4.8 out of 5 by doctors" [ref=f1e325]
+            - generic [ref=f1e336]:
+              - definition [ref=f1e337]: 1,000+
+              - term [ref=f1e338]: Doctors trust MrDocly
+        - list [ref=f1e339]:
+          - listitem [ref=f1e340]:
+            - blockquote [ref=f1e343]: MrDocly has completely transformed how my clinic operates. I save hours every day and see more patients.
+            - generic [ref=f1e345]:
+              - generic [ref=f1e346]: Dr. Priya Shah
+              - generic [ref=f1e347]: Dermatologist, Ahmedabad
+          - listitem [ref=f1e348]:
+            - blockquote [ref=f1e351]: No more missed appointments. Patients love the WhatsApp experience!
+            - generic [ref=f1e353]:
+              - generic [ref=f1e354]: Dr. Amit Verma
+              - generic [ref=f1e355]: Physiotherapist, Surat
+          - listitem [ref=f1e356]:
+            - blockquote [ref=f1e359]: The dashboard is so easy to use. Everything I need, in one place.
+            - generic [ref=f1e361]:
+              - generic [ref=f1e362]: Dr. Neha Desai
+              - generic [ref=f1e363]: Dentist, Vadodara
+      - region [ref=f1e364]:
+        - generic [ref=f1e365]:
+          - heading "Ready to grow your practice?" [level=2] [ref=f1e366]:
+            - generic [ref=f1e367]: Ready to grow
+            - generic [ref=f1e368]: your practice?
+          - paragraph [ref=f1e369]: Get started in 2 minutes. No credit card required.
+          - generic [ref=f1e370]:
+            - link "Get started free" [ref=f1e371] [cursor=pointer]:
+              - /url: http://localhost:3000/register
+            - link "Book a demo" [ref=f1e374] [cursor=pointer]:
+              - /url: "#contact"
+        - list [ref=f1e375]:
+          - listitem [ref=f1e376]:
+            - generic [ref=f1e380]: Free to start
+            - generic [ref=f1e381]: No hidden charges
+          - listitem [ref=f1e382]:
+            - generic [ref=f1e387]: Works in 37+ languages
+            - generic [ref=f1e388]: Talk to patients in their own language
+          - listitem [ref=f1e389]:
+            - generic [ref=f1e394]: Setup in 2 minutes
+            - generic [ref=f1e395]: Get up and running instantly
+          - listitem [ref=f1e396]:
+            - generic [ref=f1e401]: Dedicated support
+            - generic [ref=f1e402]: We’re here whenever you need us
+  - contentinfo [ref=f1e403]:
+    - generic [ref=f1e404]:
+      - link "MrDocly — MrDocly for doctors, home" [ref=f1e405] [cursor=pointer]:
+        - /url: /doctor
+        - generic [ref=f1e414]: MrDocly
+        - generic [ref=f1e415]: — MrDocly for doctors, home
+      - navigation "Footer" [ref=f1e416]:
+        - link "Privacy Policy" [ref=f1e417] [cursor=pointer]:
+          - /url: "#privacy"
+        - link "Terms of Service" [ref=f1e418] [cursor=pointer]:
+          - /url: "#terms"
+        - link "Support" [ref=f1e419] [cursor=pointer]:
+          - /url: "#support"
+        - link "Contact Us" [ref=f1e420] [cursor=pointer]:
+          - /url: "#contact"
+      - paragraph [ref=f1e421]:
+        - text: Made with
+        - img "love" [ref=f1e422]: ♥
+        - text: for doctors

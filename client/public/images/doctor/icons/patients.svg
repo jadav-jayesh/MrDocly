@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title">
+<title id="title">Patients</title>
+<circle cx="32" cy="21" r="9" fill="#ECFDF5" stroke="#16A34A" stroke-width="3"/><path d="M15 53c1-13 7-20 17-20s16 7 17 20" stroke="#16A34A" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="25" r="5" stroke="#14B8A6" stroke-width="2.5"/><path d="M45 47c1-7 4-11 9-12" stroke="#14B8A6" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

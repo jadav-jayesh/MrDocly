@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<title>MrDocly understands and collects details</title>
+<circle cx="32" cy="32" r="20" fill="#ECFDF5"/>
+<circle cx="32" cy="26" r="7.2" stroke="#16A34A" stroke-width="2.6"/>
+<path d="M20 47.5C20.8 38.7 25.2 34 32 34s11.2 4.7 12 13.5" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"/>
+<circle cx="43.5" cy="29" r="5.2" fill="white" stroke="#16A34A" stroke-width="2.2"/>
+<path d="M43.5 26.5v5M41 29h5" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M20 48c1-5 3.5-8.5 7-10.7" stroke="#16A34A" stroke-width="2" stroke-linecap="round"/>
+</svg>
