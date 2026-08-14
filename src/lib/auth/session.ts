@@ -144,3 +144,24 @@ export async function revokeAllSessionsForUser(userId: string) {
     data: { revokedAt: new Date() },
   });
 }
+
+/**
+ * Same idea, but for a user changing their own password: revoke every
+ * *other* session (other devices/tabs) while leaving the one they're
+ * actively using alone, so saving a new password doesn't immediately log
+ * them out of the page they just used to save it.
+ */
+export async function revokeOtherSessionsForCurrentUser(userId: string) {
+  const jar = await cookies();
+  const raw = jar.get(SESSION_COOKIE)?.value;
+  const currentTokenHash = raw ? hashToken(raw) : null;
+
+  await db.session.updateMany({
+    where: {
+      userId,
+      revokedAt: null,
+      ...(currentTokenHash ? { tokenHash: { not: currentTokenHash } } : {}),
+    },
+    data: { revokedAt: new Date() },
+  });
+}

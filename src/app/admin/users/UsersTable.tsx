@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/Field";
 import { StatusBadge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { DoctorActions } from "@/components/admin/DoctorActions";
+import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
 import { Input } from "@/components/ui/Field";
 import { Table, type TableColumn } from "@/components/ui/Table";
 
@@ -105,6 +106,7 @@ export function UsersTable({
                 </Link>
               </Button>
             ) : null}
+            {!isSelf ? <ResetPasswordDialog userId={user.id} userName={user.name} /> : null}
             <Button
               size="sm"
               variant={user.active ? "danger" : "secondary"}

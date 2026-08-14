@@ -4,19 +4,21 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getDoctorById } from "@/lib/data/doctors";
+import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
+import { adminUpdateDoctorProfileAction } from "@/lib/actions/doctors";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { DoctorActions } from "@/components/admin/DoctorActions";
+import { ProfileForm } from "@/app/dashboard/profile/ProfileForm";
 
 export const metadata: Metadata = { title: "Doctor — MrDocly Admin" };
 export const dynamic = "force-dynamic";
 
-function parseJsonArray(raw: string): string[] {
+function parseJson<T>(raw: string, fallback: T): T {
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    return JSON.parse(raw) as T;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
@@ -35,7 +37,9 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
   const doctor = await getDoctorById(id);
   if (!doctor) notFound();
 
-  const languages = parseJsonArray(doctor.languages);
+  const languages = parseJson<string[]>(doctor.languages, []);
+  const availabilityRaw = parseJson<Record<string, unknown>>(doctor.availability, {});
+  const availability = Object.fromEntries(DAYS.map((d) => [d, normalizeDayAvailability(availabilityRaw[d])]));
 
   return (
     <div className="mx-auto max-w-8xl space-y-5">
@@ -44,7 +48,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
-        Back to User Management
+        Back to Doctor Management
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -56,79 +60,83 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <div className="mx-auto max-w-3xl space-y-5">
-      {doctor.verificationStatus === "rejected" && doctor.rejectionReason ? (
-        <div className="flex gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-4">
-          <span className="icon-plate icon-plate-danger size-9 shrink-0">
-            <AlertTriangle className="size-[18px]" aria-hidden strokeWidth={2} />
-          </span>
-          <div>
-            <p className="text-[13.5px] font-semibold text-danger">Rejected</p>
-            <p className="mt-0.5 text-[13.5px] text-ink-soft">{doctor.rejectionReason}</p>
+        {doctor.verificationStatus === "rejected" && doctor.rejectionReason ? (
+          <div className="flex gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-4">
+            <span className="icon-plate icon-plate-danger size-9 shrink-0">
+              <AlertTriangle className="size-[18px]" aria-hidden strokeWidth={2} />
+            </span>
+            <div>
+              <p className="text-[13.5px] font-semibold text-danger">Rejected</p>
+              <p className="mt-0.5 text-[13.5px] text-ink-soft">{doctor.rejectionReason}</p>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {doctor.verificationStatus === "pending" ? (
-        <Card className="p-4">
-          <DoctorActions doctorId={doctor.id} doctorName={doctor.user.name} />
-        </Card>
-      ) : null}
+        {doctor.verificationStatus === "pending" ? (
+          <Card className="p-4">
+            <DoctorActions doctorId={doctor.id} doctorName={doctor.user.name} />
+          </Card>
+        ) : null}
+      </div>
 
-      <Card>
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">Professional details</h2>
-        </div>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field label="Specialty" value={doctor.specialty} />
-          <Field label="Qualification" value={doctor.qualification} />
-          <Field label="Registration number" value={doctor.registrationNumber} />
-          <Field label="Years of experience" value={doctor.yearsExperience} />
-          <Field label="Clinic" value={doctor.clinicName} />
-          <Field label="City" value={doctor.city} />
-          <Field label="Consultation fee" value={`₹${doctor.consultationFee}`} />
-          <Field label="Languages" value={languages.length ? languages.join(", ") : null} />
-        </CardContent>
-      </Card>
+      {/* Same editable form the doctor uses on their own profile page —
+          lets admin fix a typo'd fee/clinic/hours on the doctor's behalf
+          instead of only being able to view and verify/reject. Photo
+          upload and the sign-out card stay hidden via variant="admin". */}
+      <ProfileForm
+        variant="admin"
+        onSubmitAction={adminUpdateDoctorProfileAction.bind(null, doctor.id)}
+        defaultValues={{
+          name: doctor.user.name,
+          specialty: doctor.specialty as never,
+          qualification: doctor.qualification,
+          registrationNumber: doctor.registrationNumber,
+          city: doctor.city,
+          clinicName: doctor.clinicName ?? "",
+          yearsExperience: doctor.yearsExperience,
+          consultationFee: doctor.consultationFee,
+          languages,
+          about: doctor.about ?? "",
+          availability: availability as never,
+        }}
+        verificationStatus={doctor.verificationStatus}
+        rejectionReason={doctor.rejectionReason}
+        verifiedAt={doctor.verifiedAt?.toISOString() ?? null}
+        createdAt={doctor.createdAt.toISOString()}
+        rating={doctor.rating}
+        reviewCount={doctor.reviewCount}
+        photoUrl={doctor.photoUrl}
+      />
 
-      {doctor.about ? (
+      <div className="mx-auto max-w-3xl space-y-5">
         <Card>
           <div className="border-b border-border px-5 py-4">
-            <h2 className="text-[15px] font-semibold text-ink">About</h2>
+            <h2 className="text-[15px] font-semibold text-ink">Review history</h2>
           </div>
-          <CardContent>
-            <p className="text-[14px] leading-relaxed text-ink-soft">{doctor.about}</p>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Applied"
+              value={new Date(doctor.createdAt).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            />
+            <Field
+              label="Last reviewed"
+              value={
+                doctor.reviewedAt
+                  ? new Date(doctor.reviewedAt).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : null
+              }
+            />
+            <Field label="Reviewed by" value={doctor.reviewedBy?.name ?? null} />
           </CardContent>
         </Card>
-      ) : null}
-
-      <Card>
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">Review history</h2>
-        </div>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Applied"
-            value={new Date(doctor.createdAt).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          />
-          <Field
-            label="Last reviewed"
-            value={
-              doctor.reviewedAt
-                ? new Date(doctor.reviewedAt).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })
-                : null
-            }
-          />
-          <Field label="Reviewed by" value={doctor.reviewedBy?.name ?? null} />
-        </CardContent>
-      </Card>
       </div>
     </div>
   );

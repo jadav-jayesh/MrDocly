@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 import { rejectDoctorSchema } from "@/lib/validation/doctors";
+import { profileSchema } from "@/lib/validation/profile";
 import type { ActionResult } from "@/lib/actions/types";
 
 /**
@@ -49,6 +50,57 @@ export async function verifyDoctorAction(doctorId: string): Promise<ActionResult
   revalidatePath("/admin/users");
   revalidatePath(`/admin/doctors/${doctorId}`);
   revalidatePath("/admin");
+  return { success: true };
+}
+
+/**
+ * Same fields and validation as the doctor's own `updateProfileAction`
+ * (src/lib/actions/profile.ts) — admin support editing a doctor's
+ * professional details (fee typo, clinic address change, etc.) on their
+ * behalf. Deliberately doesn't touch the photo — that stays doctor-only
+ * for now.
+ */
+export async function adminUpdateDoctorProfileAction(doctorId: string, input: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = profileSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Check the highlighted fields." };
+  }
+  const data = parsed.data;
+
+  const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
+  if (!doctor) return { success: false, error: "Doctor not found." };
+
+  await db.$transaction([
+    db.user.update({ where: { id: doctor.userId }, data: { name: data.name } }),
+    db.doctor.update({
+      where: { id: doctorId },
+      data: {
+        specialty: data.specialty,
+        qualification: data.qualification,
+        registrationNumber: data.registrationNumber,
+        city: data.city,
+        clinicName: data.clinicName || null,
+        yearsExperience: data.yearsExperience,
+        consultationFee: data.consultationFee,
+        languages: JSON.stringify(data.languages),
+        about: data.about || null,
+        availability: JSON.stringify(data.availability),
+      },
+    }),
+  ]);
+
+  await logAudit({
+    actorUserId: admin.id,
+    action: "doctor.profile_update",
+    resourceType: "Doctor",
+    resourceId: doctorId,
+    ipAddress: await getClientIp(),
+    metadata: { doctorName: doctor.user.name },
+  });
+
+  revalidatePath(`/admin/doctors/${doctorId}`);
+  revalidatePath("/admin/users");
   return { success: true };
 }
 

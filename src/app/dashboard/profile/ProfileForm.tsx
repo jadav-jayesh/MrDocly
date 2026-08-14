@@ -30,7 +30,9 @@ import { Input, Select, Textarea, FieldLabel, FieldError } from "@/components/ui
 import { StatusBadge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { LogoutButton } from "@/components/LogoutButton";
+import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { cn } from "@/lib/cn";
+import type { ActionResult } from "@/lib/actions/types";
 
 /** Card header with an icon-plate — every other page in this app marks a
  * section this way; the profile page's plain-text headers were the one
@@ -96,6 +98,8 @@ export function ProfileForm({
   rating,
   reviewCount,
   photoUrl,
+  variant = "self",
+  onSubmitAction = updateProfileAction,
 }: {
   defaultValues: ProfileInput;
   verificationStatus: string;
@@ -105,6 +109,15 @@ export function ProfileForm({
   rating: number | null;
   reviewCount: number;
   photoUrl: string | null;
+  /**
+   * "self" (default) is the doctor editing their own profile — shows photo
+   * upload and the sign-out card. "admin" is an admin editing someone
+   * else's doctor profile from `/admin/doctors/[id]` — hides both (photo
+   * stays doctor-only for now; sign-out obviously isn't relevant to the
+   * profile being viewed).
+   */
+  variant?: "self" | "admin";
+  onSubmitAction?: (input: unknown) => Promise<ActionResult>;
 }) {
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
@@ -210,7 +223,7 @@ export function ProfileForm({
 
   const onSubmit = handleSubmit((data) => {
     startTransition(async () => {
-      const result = await updateProfileAction(data);
+      const result = await onSubmitAction(data);
       if (result.success) {
         push({ title: "Profile saved", variant: "success" });
         reset(data); // clears isDirty so the sticky bar reflects the save
@@ -250,26 +263,32 @@ export function ProfileForm({
                     {initials(watch("name") || "Dr", "DR")}
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => photoInputRef.current?.click()}
-                  disabled={isPhotoPending}
-                  aria-label="Change profile photo"
-                  className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border border-border bg-surface text-ink-soft shadow-[var(--shadow-soft)] hover:bg-surface-sunken disabled:opacity-60"
-                >
-                  <Camera className="size-3.5" aria-hidden />
-                </button>
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={onPhotoSelected}
-                />
+                {variant === "self" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      disabled={isPhotoPending}
+                      aria-label="Change profile photo"
+                      className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border border-border bg-surface text-ink-soft shadow-[var(--shadow-soft)] hover:bg-surface-sunken disabled:opacity-60"
+                    >
+                      <Camera className="size-3.5" aria-hidden />
+                    </button>
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={onPhotoSelected}
+                    />
+                  </>
+                ) : null}
               </div>
               <div>
                 <p className="text-[13.5px] font-medium text-ink">Profile photo</p>
-                <p className="text-[12.5px] text-ink-muted">{isPhotoPending ? "Uploading…" : "JPEG, PNG, or WEBP, up to 3MB."}</p>
+                <p className="text-[12.5px] text-ink-muted">
+                  {variant === "admin" ? "" : isPhotoPending ? "Uploading…" : "JPEG, PNG, or WEBP, up to 3MB."}
+                </p>
               </div>
             </div>
             <div>
@@ -475,16 +494,24 @@ export function ProfileForm({
           </CardContent>
         </Card>
 
-        <Card>
-          <SectionHeader icon={UserRound} plate="icon-plate-danger" title="Account" />
-          <CardContent className="flex items-center justify-between gap-3">
-            <p className="text-[13.5px] text-ink-muted">Sign out of MrDocly on this device.</p>
-            {/* The header's sign-out shortcut is desktop-only (`hidden sm:inline-flex`);
-                this is the only sign-out affordance on mobile, where there's no
-                other menu surface for it. */}
-            <LogoutButton />
-          </CardContent>
-        </Card>
+        {variant === "self" ? (
+          <Card>
+            <SectionHeader icon={UserRound} plate="icon-plate-danger" title="Account" />
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13.5px] text-ink-muted">Change your login password.</p>
+                <ChangePasswordDialog />
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+                <p className="text-[13.5px] text-ink-muted">Sign out of MrDocly on this device.</p>
+                {/* The header's sign-out shortcut is desktop-only (`hidden sm:inline-flex`);
+                    this is the only sign-out affordance on mobile, where there's no
+                    other menu surface for it. */}
+                <LogoutButton />
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
 
         {/* Sticky save bar — nested inside this column (not a grid sibling)
             so its sticky range is bounded by this column's own height: it

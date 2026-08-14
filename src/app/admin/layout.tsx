@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/auth/guards";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { MobileNav } from "@/components/dashboard/MobileNav";
 import { LogoutButton } from "@/components/LogoutButton";
+import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { ToastProvider } from "@/components/ui/Toast";
 
 // Every route under /admin carries doctor/user/audit data — never let the
@@ -21,7 +22,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <p className="text-[13px] text-ink-muted">Signed in as,</p>
               <p className="text-[15px] font-semibold text-ink">{user.name}</p>
             </div>
-            <LogoutButton />
+            <div className="flex items-center gap-2">
+              <ChangePasswordDialog />
+              <LogoutButton />
+            </div>
           </header>
           <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-6">{children}</main>
         </div>

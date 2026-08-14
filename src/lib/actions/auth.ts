@@ -3,11 +3,12 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { hashPassword, verifyPassword, getDummyHash } from "@/lib/auth/password";
-import { createSession, destroyCurrentSession } from "@/lib/auth/session";
+import { createSession, destroyCurrentSession, revokeOtherSessionsForCurrentUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/guards";
 import { checkLoginRateLimit, recordLoginAttempt } from "@/lib/auth/rate-limit";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp, getUserAgent } from "@/lib/request-info";
-import { loginSchema, registerSchema } from "@/lib/validation/auth";
+import { loginSchema, registerSchema, changePasswordSchema } from "@/lib/validation/auth";
 import type { ActionResult } from "@/lib/actions/types";
 
 const GENERIC_LOGIN_ERROR = "That email and password combination doesn't match our records.";
@@ -126,4 +127,43 @@ export async function registerAction(input: unknown): Promise<ActionResult> {
 export async function logoutAction() {
   await destroyCurrentSession();
   redirect("/login");
+}
+
+/** Self-service password change — works for both roles, since login is shared. */
+export async function changePasswordAction(input: unknown): Promise<ActionResult> {
+  const user = await requireRole(["admin", "doctor"]);
+  const parsed = changePasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path[0];
+      if (typeof key === "string" && !fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return { success: false, error: "Check the highlighted fields.", fieldErrors };
+  }
+  const { currentPassword, newPassword } = parsed.data;
+
+  const dbUser = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  const validPassword = await verifyPassword(dbUser.passwordHash, currentPassword);
+  if (!validPassword) {
+    return {
+      success: false,
+      error: "Check the highlighted fields.",
+      fieldErrors: { currentPassword: "That's not your current password." },
+    };
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.user.update({ where: { id: user.id }, data: { passwordHash } });
+  await revokeOtherSessionsForCurrentUser(user.id);
+
+  await logAudit({
+    actorUserId: user.id,
+    action: "password.change",
+    resourceType: "User",
+    resourceId: user.id,
+    ipAddress: await getClientIp(),
+  });
+
+  return { success: true };
 }
