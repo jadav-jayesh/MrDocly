@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
+import { Table, type TableColumn } from "@/components/ui/Table";
 
 export function QueueBoard({
   current,
@@ -36,17 +37,58 @@ export function QueueBoard({
 
   const onPresent = (id: string) => {
     startTransition(async () => {
-      await presentPatientAction(id);
+      const result = await presentPatientAction(id);
+      if (!result.success) push({ title: "Couldn't move patient up", description: result.error, variant: "error" });
     });
   };
 
   const onSkip = (id: string) => {
     startTransition(async () => {
-      await skipPatientAction(id);
+      const result = await skipPatientAction(id);
+      if (!result.success) push({ title: "Couldn't skip patient", description: result.error, variant: "error" });
     });
   };
 
   const progress = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
+
+  const columns: TableColumn<Appointment>[] = [
+    {
+      key: "index",
+      header: "#",
+      cellClassName: "tabular-nums text-ink-muted",
+      render: (appt) => next.indexOf(appt) + 1,
+    },
+    {
+      key: "patient",
+      header: "Patient",
+      cellClassName: "font-medium text-ink",
+      render: (appt) => appt.patientName,
+    },
+    {
+      key: "waitingSince",
+      header: "Waiting Since",
+      hideBelow: "sm",
+      cellClassName: "tabular-nums text-ink-soft",
+      render: (appt) => new Date(appt.scheduledFor).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (appt) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button size="sm" variant="secondary" disabled={isPending} onClick={() => onPresent(appt.id)}>
+            <ArrowUpToLine className="size-3.5" aria-hidden />
+            Present
+          </Button>
+          <Button size="sm" variant="ghost" disabled={isPending} onClick={() => onSkip(appt.id)}>
+            <ArrowDownToLine className="size-3.5" aria-hidden />
+            Skip
+          </Button>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-5">
@@ -98,49 +140,7 @@ export function QueueBoard({
         <div className="border-b border-border px-5 py-4">
           <h2 className="text-[15px] font-semibold text-ink">Next Patients</h2>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-surface-sunken/60 text-[11px] uppercase tracking-wide text-ink-muted">
-                <th scope="col" className="px-5 py-2.5 font-semibold">#</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Patient</th>
-                <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">Waiting Since</th>
-                <th scope="col" className="px-5 py-2.5 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {next.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-5 py-10 text-center text-[13.5px] text-ink-muted">
-                    Nobody else is waiting.
-                  </td>
-                </tr>
-              ) : (
-                next.map((appt, i) => (
-                  <tr key={appt.id} className="border-t border-border text-[13.5px]">
-                    <td className="px-5 py-3 tabular-nums text-ink-muted">{i + 1}</td>
-                    <td className="px-3 py-3 font-medium text-ink">{appt.patientName}</td>
-                    <td className="hidden px-3 py-3 tabular-nums text-ink-soft sm:table-cell">
-                      {new Date(appt.scheduledFor).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button size="sm" variant="secondary" disabled={isPending} onClick={() => onPresent(appt.id)}>
-                          <ArrowUpToLine className="size-3.5" aria-hidden />
-                          Present
-                        </Button>
-                        <Button size="sm" variant="ghost" disabled={isPending} onClick={() => onSkip(appt.id)}>
-                          <ArrowDownToLine className="size-3.5" aria-hidden />
-                          Skip
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <Table columns={columns} rows={next} rowKey={(a) => a.id} emptyMessage="Nobody else is waiting." bare />
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/env";
 import { sendWhatsAppText, sendWhatsAppButtons, sendWhatsAppFlow, sendWhatsAppCtaUrl, sendTypingIndicator, verifyWebhookSignature } from "@/lib/whatsapp-api";
@@ -242,9 +243,14 @@ async function claimMessage(id: string): Promise<boolean> {
   try {
     await db.processedWhatsAppMessage.create({ data: { id } });
     return true;
-  } catch {
-    console.warn(`Skipping duplicate WhatsApp message delivery: ${id}`);
-    return false;
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      console.warn(`Skipping duplicate WhatsApp message delivery: ${id}`);
+      return false;
+    }
+    // Not a duplicate — a real DB error. Don't swallow it as "already
+    // processed": that would drop the message forever with no retry.
+    throw err;
   }
 }
 
