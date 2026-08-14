@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-import { Play, X } from "lucide-react";
+import { Play, X, Users } from "lucide-react";
 import type { Appointment } from "@prisma/client";
 import { PATIENT_STATUS_FILTERS } from "@/lib/constants/patients";
 import { startConsultationAction, cancelAppointmentAction } from "@/lib/actions/appointments";
@@ -146,6 +146,7 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
         rows={appointments}
         rowKey={(a) => a.id}
         emptyMessage="No appointments match this filter."
+        emptyIcon={Users}
         bare
       />
     </div>

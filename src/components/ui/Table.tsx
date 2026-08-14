@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /**
@@ -33,6 +34,7 @@ export function Table<T>({
   rows,
   rowKey,
   emptyMessage,
+  emptyIcon: EmptyIcon,
   className,
   bare = false,
 }: {
@@ -40,6 +42,8 @@ export function Table<T>({
   rows: T[];
   rowKey: (row: T) => string;
   emptyMessage: string;
+  /** Icon shown above the empty-state message, matching the icon-plate empty pattern used elsewhere in the app. */
+  emptyIcon?: LucideIcon;
   className?: string;
   /** Omit the outer `card` shell — use when nesting inside a page's own card/toolbar wrapper (the common case) to avoid a card-in-card border. */
   bare?: boolean;
@@ -69,8 +73,15 @@ export function Table<T>({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-5 py-10 text-center text-[13.5px] text-ink-muted">
-                  {emptyMessage}
+                <td colSpan={columns.length} className="px-5 py-10 text-center">
+                  <div className="flex flex-col items-center gap-2">
+                    {EmptyIcon ? (
+                      <span className="icon-plate icon-plate-brand size-11">
+                        <EmptyIcon className="size-5" aria-hidden strokeWidth={2} />
+                      </span>
+                    ) : null}
+                    <p className="text-[13.5px] text-ink-muted">{emptyMessage}</p>
+                  </div>
                 </td>
               </tr>
             ) : (

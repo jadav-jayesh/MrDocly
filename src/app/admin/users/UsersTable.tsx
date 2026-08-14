@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-import { UserX, UserCheck, Eye } from "lucide-react";
+import { UserX, UserCheck, Eye, Users } from "lucide-react";
 import Link from "next/link";
 import type { User, Doctor } from "@prisma/client";
 import { USER_FILTERS } from "@/lib/constants/users";
@@ -99,13 +99,11 @@ export function UsersTable({
               <DoctorActions doctorId={user.doctor.id} doctorName={user.name} />
             ) : null}
             {user.doctor ? (
-              <Link
-                href={`/admin/doctors/${user.doctor.id}`}
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-surface-sunken hover:text-ink"
-                aria-label="View doctor details"
-              >
-                <Eye className="size-4" aria-hidden />
-              </Link>
+              <Button asChild size="sm" variant="ghost">
+                <Link href={`/admin/doctors/${user.doctor.id}`} aria-label="View doctor details">
+                  <Eye className="size-3.5" aria-hidden />
+                </Link>
+              </Button>
             ) : null}
             <Button
               size="sm"
@@ -162,7 +160,14 @@ export function UsersTable({
           </Select>
         </div>
       </div>
-      <Table columns={columns} rows={users} rowKey={(u) => u.id} emptyMessage="No users match this filter." bare />
+      <Table
+        columns={columns}
+        rows={users}
+        rowKey={(u) => u.id}
+        emptyMessage="No users match this filter."
+        emptyIcon={Users}
+        bare
+      />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2, Sparkles } from "lucide-react";
+import { Plus, Trash2, Sparkles, Stethoscope, FileText, Pill } from "lucide-react";
 import type { Appointment, Consultation } from "@prisma/client";
 import { consultationSchema, type ConsultationInput } from "@/lib/validation/consultation";
 import { saveConsultationDraftAction, completeConsultationAction } from "@/lib/actions/consultations";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, Textarea, FieldLabel } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { SectionHeader } from "@/app/dashboard/profile/ProfileForm";
 
 function safeParsePrescription(raw: string): ConsultationInput["prescription"] {
   try {
@@ -88,84 +89,92 @@ export function ConsultationForm({
         </div>
       </div>
 
-      <Card>
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">SOAP Notes</h2>
-        </div>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <FieldLabel htmlFor="subjective">Subjective</FieldLabel>
-            <Textarea id="subjective" placeholder="What the patient reports…" {...register("subjective")} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="objective">Objective</FieldLabel>
-            <Textarea id="objective" placeholder="Exam findings, vitals…" {...register("objective")} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="assessment">Assessment</FieldLabel>
-            <Textarea id="assessment" placeholder="Diagnosis / clinical impression…" {...register("assessment")} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="plan">Plan</FieldLabel>
-            <Textarea id="plan" placeholder="Treatment plan, follow-up…" {...register("plan")} />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">Doctor Notes</h2>
-        </div>
-        <CardContent>
-          <Textarea {...register("doctorNotes")} placeholder="Anything else worth recording…" />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">Prescription Draft</h2>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={() => append({ drug: "", dosage: "", frequency: "", durationDays: 5, notes: "" })}
-          >
-            <Plus className="size-3.5" aria-hidden />
-            Add Medication
-          </Button>
-        </div>
-        <CardContent className="space-y-3">
-          {fields.length === 0 ? (
-            <p className="text-[13.5px] text-ink-muted">No medications added yet.</p>
-          ) : (
-            fields.map((field, index) => (
-              <div key={field.id} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-[1.4fr_1fr_1fr_0.7fr_1.2fr_auto]">
-                <Input placeholder="Drug" {...register(`prescription.${index}.drug`)} />
-                <Input placeholder="Dosage" {...register(`prescription.${index}.dosage`)} />
-                <Input placeholder="Frequency" {...register(`prescription.${index}.frequency`)} />
-                <Input type="number" placeholder="Days" {...register(`prescription.${index}.durationDays`)} />
-                <Input placeholder="Notes" {...register(`prescription.${index}.notes`)} />
-                <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} aria-label="Remove medication">
-                  <Trash2 className="size-4" aria-hidden />
-                </Button>
+      <div className="lg:grid lg:grid-cols-[1fr_22rem] lg:gap-6">
+        <div className="space-y-5">
+          <Card>
+            <SectionHeader icon={Stethoscope} plate="icon-plate-brand" title="SOAP Notes" />
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <FieldLabel htmlFor="subjective">Subjective</FieldLabel>
+                <Textarea id="subjective" placeholder="What the patient reports…" {...register("subjective")} />
               </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+              <div>
+                <FieldLabel htmlFor="objective">Objective</FieldLabel>
+                <Textarea id="objective" placeholder="Exam findings, vitals…" {...register("objective")} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="assessment">Assessment</FieldLabel>
+                <Textarea id="assessment" placeholder="Diagnosis / clinical impression…" {...register("assessment")} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="plan">Plan</FieldLabel>
+                <Textarea id="plan" placeholder="Treatment plan, follow-up…" {...register("plan")} />
+              </div>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <div className="flex items-center gap-2 border-b border-border px-5 py-4">
-          <Sparkles className="size-4 text-brand" aria-hidden />
-          <h2 className="text-[15px] font-semibold text-ink">Consultation Summary</h2>
+          <Card>
+            <SectionHeader icon={FileText} plate="icon-plate-accent" title="Doctor Notes" />
+            <CardContent>
+              <Textarea {...register("doctorNotes")} placeholder="Anything else worth recording…" />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <SectionHeader
+              icon={Pill}
+              plate="icon-plate-warning"
+              title="Prescription Draft"
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => append({ drug: "", dosage: "", frequency: "", durationDays: 5, notes: "" })}
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  Add Medication
+                </Button>
+              }
+            />
+            <CardContent className="space-y-3">
+              {fields.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-6 text-center">
+                  <span className="icon-plate icon-plate-warning size-11">
+                    <Pill className="size-5" aria-hidden strokeWidth={2} />
+                  </span>
+                  <p className="text-[13.5px] text-ink-muted">No medications added yet.</p>
+                </div>
+              ) : (
+                fields.map((field, index) => (
+                  <div key={field.id} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-[1.4fr_1fr_1fr_0.7fr_1.2fr_auto]">
+                    <Input placeholder="Drug" {...register(`prescription.${index}.drug`)} />
+                    <Input placeholder="Dosage" {...register(`prescription.${index}.dosage`)} />
+                    <Input placeholder="Frequency" {...register(`prescription.${index}.frequency`)} />
+                    <Input type="number" placeholder="Days" {...register(`prescription.${index}.durationDays`)} />
+                    <Input placeholder="Notes" {...register(`prescription.${index}.notes`)} />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} aria-label="Remove medication">
+                      <Trash2 className="size-4" aria-hidden />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
         </div>
-        <CardContent>
-          <Textarea
-            {...register("consultationSummary")}
-            placeholder="A short summary of the visit, for the patient's record…"
-          />
-        </CardContent>
-      </Card>
+
+        <div className="mt-5 lg:mt-0 lg:sticky lg:top-6 lg:self-start">
+          <Card>
+            <SectionHeader icon={Sparkles} plate="icon-plate-brand" title="Consultation Summary" />
+            <CardContent>
+              <Textarea
+                {...register("consultationSummary")}
+                placeholder="A short summary of the visit, for the patient's record…"
+              />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </form>
   );
 }

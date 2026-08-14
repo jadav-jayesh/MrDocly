@@ -38,7 +38,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
   const languages = parseJsonArray(doctor.languages);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto max-w-8xl space-y-5">
       <Link
         href="/admin/users"
         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink"
@@ -55,9 +55,12 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
         <StatusBadge status={doctor.verificationStatus} />
       </div>
 
+      <div className="mx-auto max-w-3xl space-y-5">
       {doctor.verificationStatus === "rejected" && doctor.rejectionReason ? (
         <div className="flex gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-4">
-          <AlertTriangle className="size-5 shrink-0 text-danger" aria-hidden />
+          <span className="icon-plate icon-plate-danger size-9 shrink-0">
+            <AlertTriangle className="size-[18px]" aria-hidden strokeWidth={2} />
+          </span>
           <div>
             <p className="text-[13.5px] font-semibold text-danger">Rejected</p>
             <p className="mt-0.5 text-[13.5px] text-ink-soft">{doctor.rejectionReason}</p>
@@ -126,6 +129,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
           <Field label="Reviewed by" value={doctor.reviewedBy?.name ?? null} />
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, History } from "lucide-react";
 import { requireDoctor } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -56,49 +56,56 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         <StatusBadge status={appointment.status} />
       </div>
 
-      <Card>
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">Current Appointment</h2>
-        </div>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
-          {rows.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                {label}
-              </dt>
-              <dd className="mt-0.5 text-[13.5px] text-ink">{value}</dd>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <div className="mx-auto max-w-3xl space-y-5">
+        <Card>
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="text-[15px] font-semibold text-ink">Current Appointment</h2>
+          </div>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {rows.map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                  {label}
+                </dt>
+                <dd className="mt-0.5 text-[13.5px] text-ink">{value}</dd>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">Previous Visits</h2>
-        </div>
-        <CardContent className="p-0">
-          {previousVisits.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[13.5px] text-ink-muted">
-              No previous completed visits with this patient.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {previousVisits.map((visit) => (
-                <li key={visit.id} className="px-5 py-3 text-[13.5px]">
-                  <p className="font-medium text-ink">
-                    {new Date(visit.scheduledFor).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </p>
-                  <p className="text-ink-muted">{visit.chiefComplaint ?? "—"}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+        <Card>
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="text-[15px] font-semibold text-ink">Previous Visits</h2>
+          </div>
+          <CardContent className="p-0">
+            {previousVisits.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 px-5 py-8 text-center">
+                <span className="icon-plate icon-plate-brand size-11">
+                  <History className="size-5" aria-hidden strokeWidth={2} />
+                </span>
+                <p className="text-[13.5px] text-ink-muted">
+                  No previous completed visits with this patient.
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {previousVisits.map((visit) => (
+                  <li key={visit.id} className="px-5 py-3 text-[13.5px]">
+                    <p className="font-medium text-ink">
+                      {new Date(visit.scheduledFor).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+                    <p className="text-ink-muted">{visit.chiefComplaint ?? "—"}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

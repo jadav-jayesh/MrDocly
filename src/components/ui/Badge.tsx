@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 const STATUS_STYLES: Record<string, string> = {
   requested: "bg-surface-sunken text-ink-muted ring-1 ring-border-strong",
   confirmed: "bg-brand-soft text-brand ring-1 ring-brand/20",
-  in_consultation: "bg-brand-soft text-brand ring-1 ring-brand/20",
+  in_consultation: "bg-accent-soft text-accent-ink ring-1 ring-accent/20",
   completed: "bg-success-soft text-success ring-1 ring-success/20",
   cancelled: "bg-danger-soft text-danger ring-1 ring-danger/20",
   payment_pending: "bg-warning-soft text-warning ring-1 ring-warning/20",

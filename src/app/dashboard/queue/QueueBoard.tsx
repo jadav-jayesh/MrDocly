@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { PhoneCall, ArrowUpToLine, ArrowDownToLine } from "lucide-react";
+import { PhoneCall, ArrowUpToLine, ArrowDownToLine, ListOrdered, Stethoscope } from "lucide-react";
 import type { Appointment } from "@prisma/client";
 import {
   callNextPatientAction,
@@ -129,9 +129,14 @@ export function QueueBoard({
               </Link>
             </div>
           ) : (
-            <p className="text-[13.5px] text-ink-muted">
-              Nobody is in consultation right now — call the next patient when you&apos;re ready.
-            </p>
+            <div className="flex flex-col items-center gap-2 py-6 text-center">
+              <span className="icon-plate icon-plate-brand size-11">
+                <Stethoscope className="size-5" aria-hidden strokeWidth={2} />
+              </span>
+              <p className="text-[13.5px] text-ink-muted">
+                Nobody is in consultation right now — call the next patient when you&apos;re ready.
+              </p>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -140,7 +145,14 @@ export function QueueBoard({
         <div className="border-b border-border px-5 py-4">
           <h2 className="text-[15px] font-semibold text-ink">Next Patients</h2>
         </div>
-        <Table columns={columns} rows={next} rowKey={(a) => a.id} emptyMessage="Nobody else is waiting." bare />
+        <Table
+          columns={columns}
+          rows={next}
+          rowKey={(a) => a.id}
+          emptyMessage="Nobody else is waiting."
+          emptyIcon={ListOrdered}
+          bare
+        />
       </div>
     </div>
   );

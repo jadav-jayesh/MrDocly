@@ -8,6 +8,7 @@ import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
 import { Pager } from "@/components/ui/Pager";
 import { Input } from "@/components/ui/Field";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { ClipboardList } from "lucide-react";
 
 type ConsultationRow = Awaited<ReturnType<typeof getConsultations>>["consultations"][number];
 
@@ -87,6 +88,7 @@ export default async function ConsultationsOversightPage({
           rows={consultations}
           rowKey={(c) => c.id}
           emptyMessage="No consultations match this filter."
+          emptyIcon={ClipboardList}
           bare
         />
         <Pager page={page} totalPages={totalPages} basePath="/admin/consultations" searchParams={{ status, q }} />

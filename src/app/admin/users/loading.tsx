@@ -11,7 +11,7 @@ export default function Loading() {
           hold, immediately.
         </p>
       </div>
-      <TableSkeleton cols={6} />
+      <TableSkeleton cols={6} toolbarFields={2} />
     </div>
   );
 }

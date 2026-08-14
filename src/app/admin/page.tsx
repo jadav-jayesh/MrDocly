@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Stethoscope, CheckCircle2, XCircle, Users, ArrowRight } from "lucide-react";
+import { Stethoscope, CheckCircle2, XCircle, Users, ArrowRight, ScrollText } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getOverviewStats, getRecentAuditEvents } from "@/lib/data/admin-dashboard";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -59,7 +59,12 @@ export default async function AdminOverviewPage() {
         </div>
         <CardContent className="p-0">
           {recentEvents.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[13.5px] text-ink-muted">Nothing logged yet.</p>
+            <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+              <span className="icon-plate icon-plate-brand size-11">
+                <ScrollText className="size-5" aria-hidden strokeWidth={2} />
+              </span>
+              <p className="text-[13.5px] text-ink-muted">Nothing logged yet.</p>
+            </div>
           ) : (
             <ul className="divide-y divide-border">
               {recentEvents.map((event) => (

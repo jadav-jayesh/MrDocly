@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { History } from "lucide-react";
 import { requireDoctor } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { Pager } from "@/components/ui/Pager";
@@ -92,6 +93,7 @@ export default async function ConsultationsPage({
           rows={consultations}
           rowKey={(c) => c.id}
           emptyMessage="No completed consultations yet."
+          emptyIcon={History}
           bare
         />
         <Pager page={page} totalPages={totalPages} basePath="/dashboard/consultations" />

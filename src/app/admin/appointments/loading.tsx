@@ -10,7 +10,7 @@ export default function Loading() {
           doctor panel.
         </p>
       </div>
-      <TableSkeleton cols={4} />
+      <TableSkeleton cols={4} toolbarFields={2} />
     </div>
   );
 }

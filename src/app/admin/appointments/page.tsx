@@ -8,6 +8,7 @@ import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
 import { Pager } from "@/components/ui/Pager";
 import { Input } from "@/components/ui/Field";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { CalendarDays } from "lucide-react";
 
 type AppointmentRow = Awaited<ReturnType<typeof getAppointments>>["appointments"][number];
 
@@ -96,6 +97,7 @@ export default async function AppointmentsOversightPage({
           rows={appointments}
           rowKey={(appt) => appt.id}
           emptyMessage="No appointments match this filter."
+          emptyIcon={CalendarDays}
           bare
         />
         <Pager page={page} totalPages={totalPages} basePath="/admin/appointments" searchParams={{ status, q }} />

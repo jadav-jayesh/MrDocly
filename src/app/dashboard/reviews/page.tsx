@@ -93,7 +93,7 @@ export default async function ReviewsPage({
                 <div key={n} className="flex items-center gap-2">
                   <span className="w-2.5 shrink-0 text-[11.5px] tabular-nums text-ink-muted">{n}</span>
                   <Star className="size-3 shrink-0 fill-warning text-warning" aria-hidden />
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-sunken">
                     <div
                       className="h-full rounded-full bg-warning"
                       style={{ width: `${(count / maxBreakdownCount) * 100}%` }}

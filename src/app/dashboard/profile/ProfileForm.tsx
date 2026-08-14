@@ -35,7 +35,7 @@ import { cn } from "@/lib/cn";
 /** Card header with an icon-plate — every other page in this app marks a
  * section this way; the profile page's plain-text headers were the one
  * place that didn't, which is exactly what read as unfinished. */
-function SectionHeader({
+export function SectionHeader({
   icon: Icon,
   plate,
   title,

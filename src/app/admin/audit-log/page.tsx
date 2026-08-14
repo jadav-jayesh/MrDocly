@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
 import { Pager } from "@/components/ui/Pager";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { ScrollText } from "lucide-react";
 
 type AuditEventRow = Awaited<ReturnType<typeof getAuditLog>>["events"][number];
 
@@ -78,7 +79,14 @@ export default async function AuditLogPage({
             label="Filter by action"
           />
         </div>
-        <Table columns={columns} rows={events} rowKey={(event) => event.id} emptyMessage="No events match this filter." bare />
+        <Table
+          columns={columns}
+          rows={events}
+          rowKey={(event) => event.id}
+          emptyMessage="No events match this filter."
+          emptyIcon={ScrollText}
+          bare
+        />
         <Pager page={page} totalPages={totalPages} basePath="/admin/audit-log" searchParams={{ action }} />
       </Card>
     </div>
