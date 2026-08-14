@@ -13,7 +13,7 @@ test.describe("login → dashboard", () => {
   test("rejects a wrong password with an inline error, no navigation", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(DEMO_EMAIL);
-    await page.getByLabel("Password").fill("definitely-wrong");
+    await page.getByLabel("Password", { exact: true }).fill("definitely-wrong");
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
@@ -22,7 +22,7 @@ test.describe("login → dashboard", () => {
   test("signs the seeded demo doctor in and lands on the dashboard", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(DEMO_EMAIL);
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: /sign in/i }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -43,7 +43,7 @@ test.describe("login → dashboard", () => {
     await expect(page).toHaveURL(/\/login\?next=/);
 
     await page.getByLabel("Email").fill(DEMO_EMAIL);
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
@@ -55,7 +55,7 @@ test.describe("login → dashboard", () => {
   test("logging out clears the session so the dashboard redirects again", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(DEMO_EMAIL);
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 

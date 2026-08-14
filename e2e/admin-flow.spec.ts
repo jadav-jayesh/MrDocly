@@ -13,7 +13,7 @@ const MUTATION_TARGET_NAME = "Dr. Neha Verma";
 async function login(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(ADMIN_EMAIL);
-  await page.getByLabel("Password").fill(ADMIN_PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/admin$/);
 }
@@ -28,7 +28,7 @@ test.describe("admin console", () => {
   test("rejects a wrong password with an inline error, no navigation", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(ADMIN_EMAIL);
-    await page.getByLabel("Password").fill("definitely-wrong");
+    await page.getByLabel("Password", { exact: true }).fill("definitely-wrong");
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
@@ -40,7 +40,7 @@ test.describe("admin console", () => {
     // redirect and the route guards, not at the login gate itself.
     await page.goto("/login");
     await page.getByLabel("Email").fill("doctor@mrdocly.test");
-    await page.getByLabel("Password").fill("DemoPass123!");
+    await page.getByLabel("Password", { exact: true }).fill("DemoPass123!");
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
   });
@@ -53,7 +53,7 @@ test.describe("admin console", () => {
     // screen."
     await page.goto("/login");
     await page.getByLabel("Email").fill("doctor@mrdocly.test");
-    await page.getByLabel("Password").fill("DemoPass123!");
+    await page.getByLabel("Password", { exact: true }).fill("DemoPass123!");
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
