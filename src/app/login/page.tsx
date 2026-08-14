@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Mail, MessageCircle } from "lucide-react";
+import { getPlatformSettings } from "@/lib/data/settings";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Sign in — MrDocly" };
+export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const settings = await getPlatformSettings();
+  const whatsappHref = `https://wa.me/${settings.supportWhatsapp.replace(/\D/g, "")}`;
+
   return (
     <main className="flex min-h-dvh items-center justify-center bg-bg px-6 py-12">
       <div className="w-full max-w-sm">
@@ -21,6 +27,28 @@ export default function LoginPage() {
           <div className="mt-6">
             <LoginForm />
           </div>
+        </div>
+
+        <div className="mt-6 text-center text-[12.5px] text-ink-muted">
+          <p>Locked out? Contact support —</p>
+          <p className="mt-1 flex items-center justify-center gap-4">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium text-brand hover:underline"
+            >
+              <MessageCircle className="size-3.5" aria-hidden />
+              WhatsApp
+            </a>
+            <a
+              href={`mailto:${settings.supportEmail}`}
+              className="inline-flex items-center gap-1.5 font-medium text-brand hover:underline"
+            >
+              <Mail className="size-3.5" aria-hidden />
+              {settings.supportEmail}
+            </a>
+          </p>
         </div>
       </div>
     </main>

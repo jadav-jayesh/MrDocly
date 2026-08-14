@@ -367,3 +367,15 @@ model LoginAttempt {
   @@index([email, createdAt])
   @@index([ipAddress, createdAt])
 }
+
+/// Singleton row (fixed id "default") for platform-wide, admin-editable
+/// values that don't belong to any one User/Doctor — currently just the
+/// support contact shown on the login page for a locked-out doctor.
+/// src/lib/data/settings.ts creates this row with placeholder values on
+/// first read if it doesn't exist yet, so no seed step is required.
+model PlatformSettings {
+  id               String   @id @default("default")
+  supportEmail     String   @default("support@mrdocly.test")
+  supportWhatsapp  String   @default("+910000000000")
+  updatedAt        DateTime @updatedAt
+}

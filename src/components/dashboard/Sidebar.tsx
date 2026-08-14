@@ -14,6 +14,7 @@ import {
   ClipboardList,
   ScrollText,
   Star,
+  Settings,
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
@@ -38,10 +39,11 @@ const DOCTOR_NAV_ITEMS = [
 // so there's no separate "Doctors" entry here.
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/users", label: "User Management", icon: Users, matchAlso: "/admin/doctors" },
+  { href: "/admin/users", label: "Doctor Management", icon: Users, matchAlso: "/admin/doctors" },
   { href: "/admin/appointments", label: "Appointment Oversight", icon: CalendarDays },
   { href: "/admin/consultations", label: "Consultation Records", icon: ClipboardList },
   { href: "/admin/audit-log", label: "Audit Log", icon: ScrollText },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 const NAV_BY_ROLE: Record<Role, { home: string; sectionLabel: string; ariaLabel: string; items: typeof DOCTOR_NAV_ITEMS }> = {

@@ -27,7 +27,7 @@ const DOCTOR_NAV_ITEMS = [
 // all five sections fit without cramping mobile touch targets.
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/admin/users", label: "Users", icon: Users, matchAlso: "/admin/doctors" },
+  { href: "/admin/users", label: "Doctors", icon: Users, matchAlso: "/admin/doctors" },
   { href: "/admin/appointments", label: "Appts", icon: CalendarDays },
   { href: "/admin/consultations", label: "Records", icon: ClipboardList },
   { href: "/admin/audit-log", label: "Audit", icon: ScrollText },

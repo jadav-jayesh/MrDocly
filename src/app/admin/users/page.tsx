@@ -4,7 +4,7 @@ import { getUsers, USERS_PAGE_SIZE } from "@/lib/data/users";
 import { UsersTable } from "./UsersTable";
 import { Pager } from "@/components/ui/Pager";
 
-export const metadata: Metadata = { title: "User Management — MrDocly Admin" };
+export const metadata: Metadata = { title: "Doctor Management — MrDocly Admin" };
 export const dynamic = "force-dynamic";
 
 export default async function UsersPage({
@@ -21,7 +21,7 @@ export default async function UsersPage({
   return (
     <div className="mx-auto max-w-8xl space-y-5">
       <div>
-        <h1 className="font-semibold text-[1.375rem] text-ink">User Management</h1>
+        <h1 className="font-semibold text-[1.375rem] text-ink">Doctor Management</h1>
         <p className="text-[13.5px] text-ink-muted">
           Every login identity on the platform. Verify or reject a doctor&apos;s application and
           activate or deactivate any account — deactivating ends every session they currently
