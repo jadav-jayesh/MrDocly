@@ -13,5 +13,6 @@ export async function getOverviewStats() {
 }
 
 export async function getRecentAuditEvents(take = 8) {
-  return getAuditLog("all", take);
+  const { events } = await getAuditLog("all", 1);
+  return events.slice(0, take);
 }

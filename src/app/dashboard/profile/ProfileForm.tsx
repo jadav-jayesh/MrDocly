@@ -23,6 +23,7 @@ import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput, t
 import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 import { updateProfileAction } from "@/lib/actions/profile";
 import { updateProfilePhotoAction } from "@/lib/actions/photo";
+import { initials } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, Select, Textarea, FieldLabel, FieldError } from "@/components/ui/Field";
@@ -84,12 +85,6 @@ function isAvailableNow(availability: Record<string, DayAvailability>): boolean 
     const endMinutes = (endH ?? 0) * 60 + (endM ?? 0);
     return minutesNow >= startMinutes && minutesNow < endMinutes;
   });
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "");
-  return letters.join("") || "DR";
 }
 
 export function ProfileForm({
@@ -252,7 +247,7 @@ export function ProfileForm({
                   <img src={photo} alt="" className="size-16 rounded-full object-cover" />
                 ) : (
                   <div className="grid size-16 place-items-center rounded-full bg-brand-soft text-[18px] font-bold text-brand">
-                    {initials(watch("name") || "Dr")}
+                    {initials(watch("name") || "Dr", "DR")}
                   </div>
                 )}
                 <button
@@ -561,7 +556,7 @@ export function ProfileForm({
               <img src={photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
             ) : (
               <div className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-[15px] font-bold text-brand">
-                {initials(values.name || "Dr")}
+                {initials(values.name || "Dr", "DR")}
               </div>
             )}
             <div className="min-w-0">

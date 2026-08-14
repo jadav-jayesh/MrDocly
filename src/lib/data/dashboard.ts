@@ -1,21 +1,11 @@
 import "server-only";
 import { db } from "@/lib/db";
-
-function startOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-function endOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
+import { getDayRange } from "@/lib/date";
 
 export async function getDashboardStats(doctorId: string, date: Date) {
   const where = {
     doctorId,
-    scheduledFor: { gte: startOfDay(date), lte: endOfDay(date) },
+    scheduledFor: getDayRange(date),
   };
 
   const [total, completed, inConsultation, pending, revenue, doctor] = await Promise.all([
@@ -52,7 +42,7 @@ export async function getUpcomingAppointments(doctorId: string, date: Date, limi
   return db.appointment.findMany({
     where: {
       doctorId,
-      scheduledFor: { gte: startOfDay(date), lte: endOfDay(date) },
+      scheduledFor: getDayRange(date),
       status: { in: ["confirmed", "requested"] },
     },
     orderBy: { scheduledFor: "asc" },

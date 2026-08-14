@@ -1,13 +1,19 @@
 import "server-only";
 import { db } from "@/lib/db";
 
-export async function getAuditLog(actionFilter: string, take = 100) {
+export const AUDIT_LOG_PAGE_SIZE = 20;
+
+export async function getAuditLog(actionFilter: string, page = 1) {
   const where = actionFilter === "all" ? {} : { action: actionFilter };
-  const events = await db.auditLog.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take,
-  });
+  const [events, total] = await Promise.all([
+    db.auditLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * AUDIT_LOG_PAGE_SIZE,
+      take: AUDIT_LOG_PAGE_SIZE,
+    }),
+    db.auditLog.count({ where }),
+  ]);
 
   const actorIds = [...new Set(events.map((e) => e.actorUserId).filter((id): id is string => !!id))];
   const actors = actorIds.length
@@ -15,8 +21,11 @@ export async function getAuditLog(actionFilter: string, take = 100) {
     : [];
   const actorById = new Map(actors.map((a) => [a.id, a]));
 
-  return events.map((event) => ({
-    ...event,
-    actor: event.actorUserId ? (actorById.get(event.actorUserId) ?? null) : null,
-  }));
+  return {
+    events: events.map((event) => ({
+      ...event,
+      actor: event.actorUserId ? (actorById.get(event.actorUserId) ?? null) : null,
+    })),
+    total,
+  };
 }

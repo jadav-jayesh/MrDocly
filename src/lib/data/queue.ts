@@ -1,16 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
-
-function todayRange() {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-  return { gte: start, lte: end };
-}
+import { getDayRange } from "@/lib/date";
 
 export async function getQueue(doctorId: string) {
-  const scheduledFor = todayRange();
+  const scheduledFor = getDayRange();
 
   const [current, next, completedCount, totalCount] = await Promise.all([
     db.appointment.findFirst({

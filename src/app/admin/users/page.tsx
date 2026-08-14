@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/guards";
-import { getUsers } from "@/lib/data/users";
+import { getUsers, USERS_PAGE_SIZE } from "@/lib/data/users";
 import { UsersTable } from "./UsersTable";
+import { Pager } from "@/components/ui/Pager";
 
 export const metadata: Metadata = { title: "User Management — MrDocly Admin" };
 export const dynamic = "force-dynamic";
@@ -9,14 +10,16 @@ export const dynamic = "force-dynamic";
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string }>;
+  searchParams: Promise<{ filter?: string; q?: string; page?: string }>;
 }) {
   const admin = await requireAdmin();
-  const { filter = "all" } = await searchParams;
-  const users = await getUsers(filter);
+  const { filter = "all", q = "", page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const { users, total } = await getUsers(filter, page, q);
+  const totalPages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-8xl space-y-5">
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">User Management</h1>
         <p className="text-[13.5px] text-ink-muted">
@@ -25,7 +28,8 @@ export default async function UsersPage({
           hold, immediately.
         </p>
       </div>
-      <UsersTable users={users} currentUserId={admin.id} />
+      <UsersTable users={users} currentUserId={admin.id} q={q} />
+      <Pager page={page} totalPages={totalPages} basePath="/admin/users" searchParams={{ filter, q }} />
     </div>
   );
 }

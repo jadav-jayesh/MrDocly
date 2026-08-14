@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { requireDoctor } from "@/lib/auth/guards";
 import { getDashboardStats, getUpcomingAppointments } from "@/lib/data/dashboard";
+import { initials } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -61,11 +62,6 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "DR";
-}
-
 export default async function DashboardPage() {
   const user = await requireDoctor();
   const today = new Date();
@@ -75,7 +71,7 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-8xl space-y-6">
       {/* Header banner — same icon-plate gradient language as the rest of
           the app, just stretched into a full-width band, so the page opens
           with a real "this is your practice" moment instead of a bare
@@ -95,7 +91,7 @@ export default async function DashboardPage() {
             <img src={stats.photoUrl} alt="" className="size-14 shrink-0 rounded-full object-cover ring-2 ring-white" />
           ) : (
             <div className="grid size-14 shrink-0 place-items-center rounded-full bg-brand text-[17px] font-bold text-white ring-2 ring-white">
-              {initials(user.name)}
+              {initials(user.name, "DR")}
             </div>
           )}
           <div>
@@ -213,7 +209,7 @@ export default async function DashboardPage() {
                 {upcoming.map((appt) => (
                   <li key={appt.id} className="flex items-center gap-3 px-5 py-3">
                     <div className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-[12px] font-bold text-brand">
-                      {initials(appt.patientName)}
+                      {initials(appt.patientName, "DR")}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-medium text-ink">{appt.patientName}</p>

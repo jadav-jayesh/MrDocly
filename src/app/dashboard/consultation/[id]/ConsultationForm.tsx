@@ -57,6 +57,7 @@ export function ConsultationForm({
   };
 
   const onComplete = handleSubmit((data) => {
+    if (!confirm("Complete this consultation?")) return;
     startTransition(async () => {
       const result = await completeConsultationAction(appointment.id, data);
       if (result.success) {
@@ -69,7 +70,7 @@ export function ConsultationForm({
   });
 
   return (
-    <form className="mx-auto max-w-5xl space-y-5 pb-10">
+    <form className="mx-auto max-w-8xl space-y-5 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-semibold text-[1.375rem] text-ink">{appointment.patientName}</h1>

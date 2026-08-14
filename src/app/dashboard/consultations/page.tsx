@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { requireDoctor } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
+import { Pager } from "@/components/ui/Pager";
+import { Table, type TableColumn } from "@/components/ui/Table";
 
 export const metadata: Metadata = { title: "Consultation History — MrDocly" };
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 25;
 
 function prescriptionCount(raw: string): number {
   try {
@@ -14,68 +18,83 @@ function prescriptionCount(raw: string): number {
   }
 }
 
-export default async function ConsultationsPage() {
+export default async function ConsultationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const user = await requireDoctor();
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
 
-  const consultations = await db.consultation.findMany({
-    where: { doctorId: user.doctorId, status: "completed" },
-    include: { appointment: true },
-    orderBy: { completedAt: "desc" },
-    take: 100,
-  });
+  const [consultations, consultationCount] = await Promise.all([
+    db.consultation.findMany({
+      where: { doctorId: user.doctorId, status: "completed" },
+      include: { appointment: true },
+      orderBy: { completedAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+    db.consultation.count({ where: { doctorId: user.doctorId, status: "completed" } }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(consultationCount / PAGE_SIZE));
+
+  const columns: TableColumn<(typeof consultations)[number]>[] = [
+    {
+      key: "date",
+      header: "Date",
+      cellClassName: "tabular-nums text-ink-soft",
+      render: (c) =>
+        c.completedAt
+          ? new Date(c.completedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+          : "—",
+    },
+    {
+      key: "patient",
+      header: "Patient",
+      cellClassName: "font-medium text-ink",
+      render: (c) => c.appointment.patientName,
+    },
+    {
+      key: "diagnosis",
+      header: "Diagnosis",
+      hideBelow: "md",
+      cellClassName: "max-w-[220px] truncate text-ink-soft",
+      render: (c) => c.assessment || "—",
+    },
+    {
+      key: "prescription",
+      header: "Prescription",
+      cellClassName: "tabular-nums text-ink-soft",
+      render: (c) => `${prescriptionCount(c.prescription)} item(s)`,
+    },
+    {
+      key: "notes",
+      header: "Notes",
+      hideBelow: "lg",
+      cellClassName: "max-w-[240px] truncate text-ink-soft",
+      render: (c) => c.consultationSummary || "—",
+    },
+  ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-8xl space-y-5">
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">Consultation History</h1>
         <p className="text-[13.5px] text-ink-muted">
-          {consultations.length} consultation(s) · Past consultations, notes, and prescriptions.
+          {consultationCount} consultation(s) · Past consultations, notes, and prescriptions.
         </p>
       </div>
 
       <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-surface-sunken/60 text-[11px] uppercase tracking-wide text-ink-muted">
-                <th scope="col" className="px-5 py-2.5 font-semibold">Date</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Patient</th>
-                <th scope="col" className="hidden px-3 py-2.5 font-semibold md:table-cell">Diagnosis</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Prescription</th>
-                <th scope="col" className="hidden px-3 py-2.5 font-semibold lg:table-cell">Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {consultations.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-10 text-center text-[13.5px] text-ink-muted">
-                    No completed consultations yet.
-                  </td>
-                </tr>
-              ) : (
-                consultations.map((c) => (
-                  <tr key={c.id} className="border-t border-border text-[13.5px]">
-                    <td className="px-5 py-3 tabular-nums text-ink-soft">
-                      {c.completedAt
-                        ? new Date(c.completedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-                        : "—"}
-                    </td>
-                    <td className="px-3 py-3 font-medium text-ink">{c.appointment.patientName}</td>
-                    <td className="hidden max-w-[220px] truncate px-3 py-3 text-ink-soft md:table-cell">
-                      {c.assessment || "—"}
-                    </td>
-                    <td className="px-3 py-3 tabular-nums text-ink-soft">
-                      {prescriptionCount(c.prescription)} item(s)
-                    </td>
-                    <td className="hidden max-w-[240px] truncate px-3 py-3 text-ink-soft lg:table-cell">
-                      {c.consultationSummary || "—"}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          columns={columns}
+          rows={consultations}
+          rowKey={(c) => c.id}
+          emptyMessage="No completed consultations yet."
+          bare
+        />
+        <Pager page={page} totalPages={totalPages} basePath="/dashboard/consultations" />
       </div>
     </div>
   );

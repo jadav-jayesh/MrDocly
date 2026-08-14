@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
+import { Table, type TableColumn } from "@/components/ui/Table";
 import Link from "next/link";
 
 const ACTIONABLE = new Set(["confirmed", "in_consultation"]);
@@ -45,6 +46,83 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
     });
   };
 
+  const columns: TableColumn<Appointment>[] = [
+    {
+      key: "token",
+      header: "Token",
+      render: (appt) => (
+        <span className="grid size-7 place-items-center rounded-lg border border-border bg-surface-sunken text-[12px] font-bold tabular-nums text-ink">
+          {appt.tokenNumber}
+        </span>
+      ),
+    },
+    {
+      key: "patient",
+      header: "Patient",
+      cellClassName: "font-medium text-ink",
+      render: (appt) => appt.patientName,
+    },
+    {
+      key: "ageGender",
+      header: "Age / Gender",
+      hideBelow: "sm",
+      cellClassName: "text-ink-soft",
+      render: (appt) => `${appt.patientAge ?? "—"} ${appt.patientGender ? `· ${appt.patientGender}` : ""}`,
+    },
+    {
+      key: "chiefComplaint",
+      header: "Chief Complaint",
+      hideBelow: "md",
+      cellClassName: "max-w-[220px] truncate text-ink-soft",
+      render: (appt) => appt.chiefComplaint ?? "—",
+    },
+    {
+      key: "time",
+      header: "Time",
+      cellClassName: "tabular-nums text-ink-soft",
+      render: (appt) => new Date(appt.scheduledFor).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (appt) => <StatusBadge status={appt.status} />,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (appt) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/dashboard/patients/${appt.id}`}>Details</Link>
+          </Button>
+          {ACTIONABLE.has(appt.status) && appt.status === "confirmed" ? (
+            <Button size="sm" disabled={isPending} onClick={() => onStart(appt.id)}>
+              <Play className="size-3.5" aria-hidden />
+              Start
+            </Button>
+          ) : null}
+          {appt.status === "in_consultation" ? (
+            <Link href={`/dashboard/consultation/${appt.id}`}>
+              <Button size="sm">Continue</Button>
+            </Link>
+          ) : null}
+          {["requested", "confirmed", "payment_pending"].includes(appt.status) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isPending}
+              onClick={() => onCancel(appt.id)}
+              aria-label="Cancel appointment"
+            >
+              <X className="size-3.5" aria-hidden />
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
@@ -63,82 +141,13 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
         </Select>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left">
-          <thead>
-            <tr className="bg-surface-sunken/60 text-[11px] uppercase tracking-wide text-ink-muted">
-              <th scope="col" className="px-5 py-2.5 font-semibold">Token</th>
-              <th scope="col" className="px-3 py-2.5 font-semibold">Patient</th>
-              <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">Age / Gender</th>
-              <th scope="col" className="hidden px-3 py-2.5 font-semibold md:table-cell">Chief Complaint</th>
-              <th scope="col" className="px-3 py-2.5 font-semibold">Time</th>
-              <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
-              <th scope="col" className="px-5 py-2.5 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {appointments.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-5 py-10 text-center text-[13.5px] text-ink-muted">
-                  No appointments match this filter.
-                </td>
-              </tr>
-            ) : (
-              appointments.map((appt) => (
-                <tr key={appt.id} className="border-t border-border text-[13.5px] hover:bg-surface-sunken/50">
-                  <td className="px-5 py-3">
-                    <span className="grid size-7 place-items-center rounded-lg border border-border bg-surface-sunken text-[12px] font-bold tabular-nums text-ink">
-                      {appt.tokenNumber}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 font-medium text-ink">{appt.patientName}</td>
-                  <td className="hidden px-3 py-3 text-ink-soft sm:table-cell">
-                    {appt.patientAge ?? "—"} {appt.patientGender ? `· ${appt.patientGender}` : ""}
-                  </td>
-                  <td className="hidden max-w-[220px] truncate px-3 py-3 text-ink-soft md:table-cell">
-                    {appt.chiefComplaint ?? "—"}
-                  </td>
-                  <td className="px-3 py-3 tabular-nums text-ink-soft">
-                    {new Date(appt.scheduledFor).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
-                  </td>
-                  <td className="px-3 py-3">
-                    <StatusBadge status={appt.status} />
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <Button asChild size="sm" variant="ghost">
-                        <Link href={`/dashboard/patients/${appt.id}`}>Details</Link>
-                      </Button>
-                      {ACTIONABLE.has(appt.status) && appt.status === "confirmed" ? (
-                        <Button size="sm" disabled={isPending} onClick={() => onStart(appt.id)}>
-                          <Play className="size-3.5" aria-hidden />
-                          Start
-                        </Button>
-                      ) : null}
-                      {appt.status === "in_consultation" ? (
-                        <Link href={`/dashboard/consultation/${appt.id}`}>
-                          <Button size="sm">Continue</Button>
-                        </Link>
-                      ) : null}
-                      {["requested", "confirmed", "payment_pending"].includes(appt.status) ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={isPending}
-                          onClick={() => onCancel(appt.id)}
-                          aria-label="Cancel appointment"
-                        >
-                          <X className="size-3.5" aria-hidden />
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        columns={columns}
+        rows={appointments}
+        rowKey={(a) => a.id}
+        emptyMessage="No appointments match this filter."
+        bare
+      />
     </div>
   );
 }

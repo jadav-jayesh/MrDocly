@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/guards";
-import { getAuditLog } from "@/lib/data/audit-log";
+import { getAuditLog, AUDIT_LOG_PAGE_SIZE } from "@/lib/data/audit-log";
 import { AUDIT_ACTION_FILTERS } from "@/lib/constants/audit-log";
 import { describeAuditEvent } from "@/lib/audit-log-format";
 import { Card } from "@/components/ui/Card";
 import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
+import { Pager } from "@/components/ui/Pager";
+import { Table, type TableColumn } from "@/components/ui/Table";
+
+type AuditEventRow = Awaited<ReturnType<typeof getAuditLog>>["events"][number];
 
 export const metadata: Metadata = { title: "Audit Log — MrDocly Admin" };
 export const dynamic = "force-dynamic";
@@ -12,18 +16,55 @@ export const dynamic = "force-dynamic";
 export default async function AuditLogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ action?: string }>;
+  searchParams: Promise<{ action?: string; page?: string }>;
 }) {
   await requireAdmin();
-  const { action = "all" } = await searchParams;
-  const events = await getAuditLog(action, 150);
+  const { action = "all", page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const { events, total } = await getAuditLog(action, page);
+  const totalPages = Math.max(1, Math.ceil(total / AUDIT_LOG_PAGE_SIZE));
+
+  const columns: TableColumn<AuditEventRow>[] = [
+    {
+      key: "when",
+      header: "When",
+      cellClassName: "tabular-nums text-ink-soft",
+      render: (event) =>
+        new Date(event.createdAt).toLocaleString("en-IN", {
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+          second: "2-digit",
+        }),
+    },
+    {
+      key: "actor",
+      header: "Actor",
+      cellClassName: "text-ink-soft",
+      render: (event) => event.actor?.name ?? "System",
+    },
+    {
+      key: "event",
+      header: "Event",
+      cellClassName: "font-medium text-ink",
+      render: (event) => describeAuditEvent(event),
+    },
+    {
+      key: "ip",
+      header: "IP",
+      hideBelow: "sm",
+      cellClassName: "tabular-nums text-ink-faint",
+      render: (event) => event.ipAddress ?? "—",
+    },
+  ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-8xl space-y-5">
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">Audit log</h1>
         <p className="text-[13.5px] text-ink-muted">
-          Every state-changing action across the doctor panel and this console, most recent 150.
+          Every state-changing action across the doctor panel and this console.
         </p>
       </div>
 
@@ -37,46 +78,8 @@ export default async function AuditLogPage({
             label="Filter by action"
           />
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-surface-sunken/60 text-[11px] uppercase tracking-wide text-ink-muted">
-                <th scope="col" className="px-5 py-2.5 font-semibold">When</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Actor</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Event</th>
-                <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-5 py-10 text-center text-[13.5px] text-ink-muted">
-                    No events match this filter.
-                  </td>
-                </tr>
-              ) : (
-                events.map((event) => (
-                  <tr key={event.id} className="border-t border-border text-[13.5px]">
-                    <td className="px-5 py-3 tabular-nums text-ink-soft">
-                      {new Date(event.createdAt).toLocaleString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        second: "2-digit",
-                      })}
-                    </td>
-                    <td className="px-3 py-3 text-ink-soft">{event.actor?.name ?? "System"}</td>
-                    <td className="px-3 py-3 font-medium text-ink">{describeAuditEvent(event)}</td>
-                    <td className="hidden px-3 py-3 tabular-nums text-ink-faint sm:table-cell">
-                      {event.ipAddress ?? "—"}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <Table columns={columns} rows={events} rowKey={(event) => event.id} emptyMessage="No events match this filter." bare />
+        <Pager page={page} totalPages={totalPages} basePath="/admin/audit-log" searchParams={{ action }} />
       </Card>
     </div>
   );

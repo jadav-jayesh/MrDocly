@@ -52,7 +52,7 @@ export function MobileNav({ role }: { role: Role }) {
         const matchAlso = "matchAlso" in item ? item.matchAlso : undefined;
         const active = item.exact
           ? pathname === item.href
-          : pathname.startsWith(item.href) || (matchAlso ? pathname.startsWith(matchAlso) : false);
+          : pathname.startsWith(item.href) || (typeof matchAlso === "string" && pathname.startsWith(matchAlso));
         return (
           <Link
             key={item.href}

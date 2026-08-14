@@ -12,6 +12,7 @@ export function DoctorActions({ doctorId, doctorName }: { doctorId: string; doct
   const { push } = useToast();
 
   const onVerify = () => {
+    if (!confirm(`Verify ${doctorName}? They'll be able to accept appointments immediately.`)) return;
     startTransition(async () => {
       const result = await verifyDoctorAction(doctorId);
       if (result.success) push({ title: `Verified ${doctorName}`, variant: "success" });
