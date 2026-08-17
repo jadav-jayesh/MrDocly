@@ -11,15 +11,23 @@
 import { APP_URL } from "@/lib/config.js";
 
 /**
- * `to` is an in-app route, `href` an in-page anchor — `Header.jsx` renders a
- * router Link for the first and a plain anchor for the second. "For Doctors"
- * used to scroll to the doctor half of the audience panels; it now opens the
- * doctor landing page at /doctor, which is where that audience is actually
- * sold to. The panel itself keeps its `#for-doctors` anchor for the CTAs
- * further down the page that still point at it.
+ * Two page destinations, not a mix of a page and an anchor.
+ *
+ * "For Patients" used to be `#for-patients`, which scrolled a visitor already
+ * on the patient page down to the audience panel halfway through it. Sitting
+ * beside "For Doctors" — a real route — it reads as the other half of a pair
+ * of tabs, so tapping it landing you mid-page looked like a broken link
+ * rather than an anchor doing its job.
+ *
+ * Both are `to` routes now, and `Header.jsx` marks whichever one matches the
+ * current path. The `#for-patients` and `#for-doctors` anchors still exist on
+ * the audience panels for the CTAs further down the page that point at them.
  */
 export const nav = [
-  { label: "For Patients", href: "#for-patients" },
+  // `alsoActiveOn` keeps the patient tab lit on the doctor *directory*
+  // (/doctors), which is patient-facing content reached from this page — as
+  // opposed to /doctor, the B2B pitch, which is the other tab.
+  { label: "For Patients", to: "/", alsoActiveOn: ["/doctors"] },
   { label: "For Doctors", to: "/doctor" },
 ];
 
@@ -132,6 +140,40 @@ export const topDoctors = {
     // The page must still convert while the product API is down: the
     // WhatsApp flow does not depend on this section rendering.
     errorFallback: "You can still book on WhatsApp — we'll match you with the right doctor.",
+  },
+};
+
+/** Copy for the full directory at /doctors — see pages/DoctorsDirectory.jsx. */
+export const doctorsDirectory = {
+  back: "Back to home",
+  heading: "Every doctor on",
+  headingAccent: "MrDocly",
+  lede: "Browse the full list of verified doctors, then book any of them the same way — one WhatsApp message, no app and no account.",
+  assurance: "Every profile below is verified by our team",
+  searchLabel: "Search doctors",
+  // Short enough not to clip in the 22rem field the toolbar gives it.
+  searchPlaceholder: "Search name, specialty or city",
+  allSpecialties: "All specialties",
+  counting: "Loading verified doctors…",
+  // Three different sentences because three different things are true: an
+  // unfiltered single page, a filtered list, and a page of a longer list —
+  // "6 of 40" would be a lie when 12 of them are on screen.
+  count: (shown, total, range) => {
+    const noun = `doctor${shown === 1 ? "" : "s"}`;
+    if (range?.paged) return `Showing ${range.from}–${range.to} of ${shown} ${noun}`;
+    if (shown === total) return `${total} verified doctor${total === 1 ? "" : "s"}`;
+    return `${shown} of ${total} doctors`;
+  },
+  states: {
+    emptyFiltered: "No doctors match that search",
+    empty: "No verified doctors yet",
+    emptyHint: "Message us on WhatsApp and we'll match you with the right specialist.",
+    clear: "Clear filters",
+    ask: "Ask on WhatsApp",
+    askMessage: "Hi MrDocly, I'm looking for a doctor.",
+    error: "We couldn't load the doctor list just now",
+    errorFallback: "You can still book on WhatsApp — we'll match you with the right doctor.",
+    errorAction: "Try again",
   },
 };
 

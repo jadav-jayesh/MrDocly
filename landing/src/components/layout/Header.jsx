@@ -131,26 +131,45 @@ export function Header() {
 }
 
 /**
- * One nav entry, in whichever form the item calls for.
+ * One nav entry.
  *
- * `to` items leave for another route and have to be a router Link — an
- * `<a href="/doctor">` would work but only by reloading the whole SPA, which
- * throws away the bundle the visitor has already paid for.
+ * Both entries are routes now, and the one matching the current path is
+ * marked — with `aria-current` for a screen reader and a mint pill for
+ * everyone else, the same treatment the doctor page's own header gives its
+ * active tab. Without it the pair read as two buttons that never respond.
  *
- * `href` items name a section of the patient page. This header is now shared
- * with /doctor, where `#for-patients` matches no element and a bare anchor
- * would do nothing at all, so off "/" the same item becomes a router Link to
- * "/#for-patients" — App's `ScrollToTop` performs the scroll once the target
- * page has mounted. On "/" it stays the plain same-page anchor it was, which
- * keeps the browser's native anchor scroll (and `scroll-padding-top`) rather
- * than routing to the page the visitor is already on.
+ * Clicking the tab you are already on scrolls back to the top rather than
+ * doing nothing: a router Link to the current route is a no-op, and a tab
+ * that visibly ignores a tap reads as broken.
+ *
+ * `href` items (in-page anchors) are still supported for any future entry:
+ * off "/" they become a Link to "/#anchor" so `ScrollToTop` in App.jsx can
+ * perform the scroll once the target page has mounted.
  */
 function NavLink({ item, onNavigate, className }) {
   const { pathname } = useLocation();
 
   if (item.to) {
+    // Segment-exact: a plain startsWith marks "For Doctors" active on
+    // /doctors, which is the patient-facing directory and belongs to the
+    // other tab entirely.
+    const active =
+      pathname === item.to ||
+      (item.to !== "/" && pathname.startsWith(`${item.to}/`)) ||
+      (item.alsoActiveOn ?? []).some((path) => pathname === path || pathname.startsWith(`${path}/`));
     return (
-      <Link to={item.to} onClick={onNavigate} className={className}>
+      <Link
+        to={item.to}
+        aria-current={active ? "page" : undefined}
+        onClick={(event) => {
+          if (active) {
+            event.preventDefault();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+          onNavigate?.();
+        }}
+        className={cn(className, active && "bg-brand-soft font-semibold text-brand")}
+      >
         {item.label}
       </Link>
     );
