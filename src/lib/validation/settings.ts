@@ -27,10 +27,19 @@ export const platformSettingsSchema = z.object({
   // the admin line a locked-out doctor calls, and pointing patients at it would
   // put booking traffic in the support inbox. Doctors' booking QR codes encode
   // this, so a wrong value here is printed onto paper.
+  // Empty is a legitimate value here, unlike supportWhatsapp: the column
+  // defaults to "" precisely so an unconfigured booking number is
+  // distinguishable from a configured one, and doctors' QR cards show a
+  // "not available yet" notice instead of encoding a placeholder.
+  //
+  // Requiring it made every OTHER setting unsavable until it was filled in —
+  // and silently, since react-hook-form blocks the submit before the action
+  // runs, so no error toast ever appeared.
   bookingWhatsapp: z
-    .string()
-    .trim()
-    .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+    .union([
+      z.literal(""),
+      z.string().trim().regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+    ]),
   // Master switch. Kept alongside the rate rather than folded into it so the
   // configured rate survives being switched off (see PlatformSettings).
   commissionEnabled: z.boolean(),
