@@ -127,6 +127,19 @@
     font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   }
 
+  /* Tailwind v4's Preflight dropped the `button { cursor: pointer }` that v3
+     shipped, so every button in the app rendered with the plain arrow and
+     nothing looked clickable. Restored here rather than on `.btn`, because
+     the bare <button>s — the sidebar collapse toggle, the photo-upload
+     trigger, the commission switch — are not `.btn` and were affected too.
+
+     `:not(:disabled)` so a disabled control doesn't advertise itself as
+     clickable. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
   ::selection {
     background-color: var(--brand-soft-strong);
     color: var(--ink);
