@@ -20,12 +20,12 @@ const LANDMARK_SRC = {
   // `nadiad.png`, which is from a previous revision of the mock: it draws a
   // gateway rather than the church this design shows, and bakes a verified
   // check badge into the bitmap that nothing on this card asks for.
-  Nadiad: "/images/coverage/nadiad-church.png",
-  Ahmedabad: "/images/coverage/ahmedabad.png",
-  Vadodara: "/images/coverage/vadodara.png",
-  Gandhinagar: "/images/coverage/gandhinagar.png",
-  Anand: "/images/coverage/anand.png",
-  Surat: "/images/coverage/surat.png",
+  Nadiad: "/images/coverage/nadiad-church.png?v=2",
+  Ahmedabad: "/images/coverage/ahmedabad.png?v=2",
+  Vadodara: "/images/coverage/vadodara.png?v=2",
+  Gandhinagar: "/images/coverage/gandhinagar.png?v=2",
+  Anand: "/images/coverage/anand.png?v=2",
+  Surat: "/images/coverage/surat.png?v=2",
 };
 
 /**
@@ -52,7 +52,7 @@ export function Coverage() {
             an opaque near-white bitmap that drew a visible pale rectangle
             over the page. */}
         <img
-          src="/images/coverage/dot-map.png"
+          src="/images/coverage/dot-map.png?v=2"
           alt=""
           aria-hidden
           className="pointer-events-none absolute right-0 top-0 hidden w-[240px] opacity-80 lg:block xl:w-[300px]"
