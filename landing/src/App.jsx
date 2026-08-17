@@ -18,6 +18,9 @@ import PatientLanding from "@/pages/PatientLanding.jsx";
  * will never open.
  */
 const DoctorLanding = lazy(() => import("@/pages/DoctorLanding.jsx"));
+// Lazy for the same reason as the doctor page: most visitors book straight
+// from the homepage and never open the full directory.
+const DoctorsDirectory = lazy(() => import("@/pages/DoctorsDirectory.jsx"));
 
 export default function App() {
   return (
@@ -25,6 +28,14 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<PatientLanding />} />
+        <Route
+          path="/doctors"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <DoctorsDirectory />
+            </Suspense>
+          }
+        />
         <Route
           path="/doctor"
           element={
