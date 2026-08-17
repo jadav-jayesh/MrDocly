@@ -76,7 +76,12 @@ export async function createSession(
   const jar = await cookies();
   jar.set(SESSION_COOKIE, raw, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    // A `Secure` cookie is silently dropped by browsers over plain http on a
+    // real host (http://localhost is the only exemption — which is why local
+    // dev worked but a bare-IP deploy didn't). Tie `Secure` to whether the app
+    // is actually served over TLS (APP_URL), not just NODE_ENV, so an http
+    // launch keeps the session and it auto-hardens the moment a cert is added.
+    secure: process.env.APP_URL?.startsWith("https://") ?? false,
     sameSite: "lax",
     path: "/",
     expires: expiresAt,

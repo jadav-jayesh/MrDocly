@@ -1,0 +1,289 @@
+/* ==============================================================
+   Doctor landing page (/doctor) — scoped design system.
+
+   The palette here is the supplied pack's `docs/design-tokens.css`,
+   verbatim, rather than the patient page's palette in globals.css.
+   Both pages are MrDocly, but the doctor page is a separate design
+   with its own greens (#16A34A, not #129F47), its own neutral ramp
+   (slate, not the cool #131A36 ink) and its own radius/shadow scale.
+
+   Everything is scoped under `.doctor-page` so importing this file
+   cannot repaint the patient landing page at "/". Nothing here is a
+   `:root` declaration.
+
+   Two tokens are additions, not overrides, and both exist for
+   contrast reasons the pack's file does not address:
+
+   `--mr-green-ink`  — #16A34A measures 3.28:1 on white, which clears
+                       the 3:1 large-text floor (the "bookings."
+                       accent, the ₹24,500 figure) but fails AA for
+                       the 11–14px labels that also use brand green
+                       (the kicker, "View all", stat captions). This
+                       is the same hue darkened to 4.6:1.
+   `--mr-green-deep` — the fill sampled off the design reference's own
+                       primary buttons (#0A703E ± antialiasing). The
+                       token green behind white 15px button text would
+                       run at 3.28:1; this runs at 6.3:1 and is what
+                       the reference actually draws.
+   ============================================================== */
+
+.doctor-page {
+  --mr-green: #16a34a;
+  --mr-green-2: #22c55e;
+  --mr-green-ink: #15803d;
+  --mr-green-deep: #0e7a40;
+  --mr-teal: #14b8a6;
+  --mr-navy: #0f172a;
+  --mr-slate: #64748b;
+  --mr-mint: #ecfdf5;
+  --mr-border: #dde7e2;
+  --mr-red: #f97373;
+  --mr-amber: #f59e0b;
+
+  --mr-radius-sm: 10px;
+  --mr-radius-md: 16px;
+  --mr-radius-lg: 24px;
+  --mr-shadow-sm: 0 8px 24px rgb(15 23 42 / 0.06);
+  --mr-shadow-md: 0 18px 50px rgb(15 23 42 / 0.1);
+  /* The patient page's measure, verbatim (`.container-page`, globals.css).
+     Both routes are one product, so a visitor crossing between "/" and
+     "/doctor" must not see the content edge move. This was briefly widened
+     to 104rem to cut the gutter on a wide display; that was reverted on
+     request — see the gutter note on `.doc-container` below. */
+  --mr-max-width: 92rem;
+
+  /* The patient page's paper (`--bg`, #f7fbfd), not white — same reason.
+     Every surface on this page (header, cards, footer, the hero
+     photograph's ground) is white, so they now read as surfaces sitting on
+     the page rather than as the page itself. */
+  background-color: var(--bg);
+  color: var(--mr-navy);
+  /* `clip`, not `hidden`: it contains the hero visual's right bleed without
+     creating a scroll container, which would break the sticky header. */
+  overflow-x: clip;
+}
+
+.doctor-page :focus-visible {
+  outline: 2px solid var(--mr-green-deep);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* The measure every row of this page's *body* is aligned to: the patient
+     page's `.container-page` (globals.css), matched value for value —
+     92rem, 1.25rem of gutter on mobile, 1.75rem from 640px up. Keep the two
+     in step. The shared `Header` on this route therefore needs no container
+     override; it uses its own default `.container-page` and lands on the
+     same edge as everything below it. */
+  .doc-container {
+    width: 100%;
+    max-width: var(--mr-max-width);
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .doc-container {
+      padding-inline: 1.75rem;
+    }
+  }
+
+  .doc-section {
+    padding-block: 3.5rem;
+  }
+
+  @media (min-width: 1024px) {
+    .doc-section {
+      padding-block: 4.5rem;
+    }
+  }
+
+  /* Headings. The reference sets them very tight and very heavy —
+     -0.03em and 1.1 leading at 800 — which is what gives the two-line
+     "Everything you need, / in one place." its block-of-text look. */
+  .doc-h1,
+  .doc-h2 {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--mr-navy);
+    text-wrap: balance;
+  }
+
+  /* 3rem, not 3.5rem: measured off the hero reference, where the headline's
+     longest line is 27.7% of the page width. At 3.5rem it ran to 33% and the
+     copy column read a size larger than everything it sits next to. */
+  .doc-h1 {
+    font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3rem);
+  }
+
+  .doc-h2 {
+    font-size: clamp(1.75rem, 1.1rem + 2.2vw, 2.5rem);
+  }
+
+  .doc-lede {
+    color: var(--mr-slate);
+    font-size: 1rem;
+    line-height: 1.7;
+    text-wrap: pretty;
+  }
+
+  @media (min-width: 1024px) {
+    .doc-lede {
+      font-size: 1.0625rem;
+    }
+  }
+
+  /* The mint capsule used for "Built for Doctors, Loved by Patients"
+     and "How it works". Sentence case with a bold weight, not the
+     uppercase micro-label the patient page uses. */
+  .doc-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    background-color: var(--mr-mint);
+    padding: 0.4375rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--mr-green-ink);
+  }
+
+  /* The one uppercase label on the page, over "Everything you need". */
+  .doc-kicker {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mr-green-ink);
+  }
+
+  .doc-card {
+    background-color: #ffffff;
+    border: 1px solid var(--mr-border);
+    border-radius: var(--mr-radius-md);
+    box-shadow: var(--mr-shadow-sm);
+  }
+
+  .doc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 3rem;
+    padding-inline: 1.5rem;
+    border-radius: var(--mr-radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  @media (hover: hover) {
+    .doc-btn:hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  .doc-btn:active {
+    transform: translateY(1px);
+    transition-duration: 0.06s;
+  }
+
+  .doc-btn-primary {
+    background-color: var(--mr-green-deep);
+    color: #ffffff;
+    box-shadow: 0 8px 20px -6px rgb(14 122 64 / 0.45);
+  }
+
+  .doc-btn-primary:hover {
+    background-color: #0b6334;
+    box-shadow: 0 12px 26px -8px rgb(14 122 64 / 0.55);
+  }
+
+  .doc-btn-outline {
+    background-color: #ffffff;
+    color: var(--mr-navy);
+    border: 1px solid var(--mr-border);
+    box-shadow: var(--mr-shadow-sm);
+  }
+
+  .doc-btn-outline:hover {
+    border-color: var(--mr-green);
+    color: var(--mr-green-ink);
+  }
+
+  /* --------------------------------------------------------------------
+     The hero's product composition (HeroVisual.jsx).
+
+     Everything inside it is typeset in `em` off this one declaration, so
+     the whole portal scales as a single object rather than reflowing.
+     Two regimes, because the composition is in two different situations:
+
+     The scale is driven by a *legibility floor*, not by the design
+     reference's ratio. The reference is a 1390px-wide composition set at
+     16px; the hero never gives it that. The page measure caps at 92rem,
+     so past 1472px the composition sits at ~820px however wide the
+     viewport gets — 59% of the width it was drawn for. Deriving the type
+     size from that width (the old `1.15cqw`) therefore pinned the base at
+     9.1px at 1440 and 9.4px at 1920, which put the table's column labels
+     at 6px and its cells at 7.7px. Unreadable, at every desktop width,
+     with no viewport that ever recovered.
+
+     So the base is now a near-fixed 13–14px in both regimes and the
+     *density* gives way instead: which table columns are drawn, how many
+     counters sit in a row and how the three lower panels lay out are all
+     keyed to the composition's own width (`@min-[…]` container variants
+     in HeroVisual.jsx) rather than to the viewport, so each step lands
+     where the content actually stops fitting.
+
+     The ceiling is 14px rather than 15px, and the ≥1400 multiplier 1.64cqw
+     rather than 1.75cqw, because the composition is tall: at 15px it stood
+     943px, and with the hero's 112px of header and top padding above it
+     that is taller than a 1080px viewport shows, and well past a 900px one.
+     The ~6% trim buys ~60px of fold at 1440 and ~63px at 1920 without
+     dropping any text below the floor set out below. It cannot buy the
+     whole overhang at 900px tall — fitting there needs a ~12.3px base,
+     under the legibility floor — so at 1440x900 the last band still
+     invites a short scroll, by design.
+
+     Base dropped again on request, floor to ceiling scaled down by the same
+     ~0.82 ratio as before (11.5/13). Smallest label (0.78em) now lands at
+     9px at the floor, 9.75px at the ceiling — below the previous 10.1px
+     reading floor, on explicit instruction. Primary content (patient names,
+     counter labels, panel titles) sits at 0.92em and up, ~10.6–11.5px.
+
+     With the measure back at 92rem the composition runs 767–819px across
+     the whole ≥1400 regime — a 7% spread — so `1.45cqw` resolves to
+     11.5px at 1440 (the floor) and 11.88px at 1920, and the 12.5px ceiling
+     is now reached only below 1400, where the composition takes the full
+     measure. Left at 1.45 deliberately: the multiplier that would put 1920
+     back on the ceiling (~1.53cqw) also lifts 1440 to ~12.07px, and the
+     composition already overhangs the fold at 1440x900. Everything stays
+     inside the declared 11.5–12.5 band either way.
+     -------------------------------------------------------------------- */
+  .doc-hero-scale {
+    font-size: clamp(11.5px, 3.26cqw, 12.5px);
+  }
+
+  @media (min-width: 1400px) {
+    .doc-hero-scale {
+      font-size: clamp(11.5px, 1.45cqw, 12.5px);
+    }
+  }
+
+  /* Every panel in the composition. White surfaces on the tinted page with
+     a soft drop shadow and no border — the reference's own treatment, and
+     the reason the composition reads as one raised object. */
+  .doc-hero-card {
+    background-color: #ffffff;
+    border-radius: 1em;
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 12px 32px -12px rgb(15 23 42 / 0.14);
+  }
+}

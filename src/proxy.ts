@@ -20,7 +20,7 @@ function buildCsp(nonce: string): string {
       ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`
       : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`;
 
-  return [
+  const directives = [
     `default-src 'self'`,
     scriptSrc,
     `style-src 'self' 'unsafe-inline'`, // Tailwind's runtime style injection has no nonce hook yet
@@ -31,8 +31,18 @@ function buildCsp(nonce: string): string {
     `base-uri 'self'`,
     `form-action 'self'`,
     `object-src 'none'`,
-    `upgrade-insecure-requests`,
-  ].join("; ");
+  ];
+
+  // `upgrade-insecure-requests` forces the browser to fetch every subresource
+  // over HTTPS. Correct once TLS is in front, but fatal on a plain-http deploy
+  // (e.g. a bare-IP launch before a domain/cert exists): it silently blocks all
+  // CSS/JS/images. Only emit it when APP_URL is https, so it auto-enables the
+  // moment a cert is added and never breaks the http phase.
+  if (process.env.APP_URL?.startsWith("https://")) {
+    directives.push(`upgrade-insecure-requests`);
+  }
+
+  return directives.join("; ");
 }
 
 /**

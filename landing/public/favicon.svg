@@ -1,0 +1,18 @@
+<!-- Favicon-only exception to the text-only identity.
+
+     Everywhere else on the site the brand is the word "MrDocly" set as live
+     text and nothing else — no badge, no glyph. A 16px tab strip cannot carry
+     seven letters (they render as a grey smear), and a tab needs *something*
+     to be picked out by, so this is the least-branded thing that still works:
+     the brand plate with the initial on it. The white ring that used to sit
+     inside it was the badge device and is gone with the rest of the mark. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64" role="img" aria-labelledby="favicon-title">
+  <title id="favicon-title">MrDocly</title>
+  <rect width="1024" height="1024" rx="225" fill="#006B3C"/>
+  <text x="512" y="730"
+        text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="620"
+        font-weight="700"
+        fill="#FFFFFF">M</text>
+</svg>

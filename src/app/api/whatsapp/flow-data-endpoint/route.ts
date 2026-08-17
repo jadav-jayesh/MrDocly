@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import path from "node:path";
+import sharp from "sharp";
 import { db } from "@/lib/db";
 import { decryptFlowRequest, encryptFlowResponse } from "@/lib/whatsapp-flow-crypto";
 import { getUpcomingSlots, formatSlotLabelForLang, formatSlotLabel, toDateKey } from "@/lib/slots";
@@ -71,17 +73,48 @@ function doctorOption(d: { id: string; userName: string; specialty: string; fee:
   };
 }
 
-type DoctorRow = { id: string; specialty: string; consultationFee: number; yearsExperience: number; user: { name: string } };
+type DoctorRow = { id: string; specialty: string; consultationFee: number; yearsExperience: number; photoUrl: string | null; user: { name: string } };
 
 function toOptionInput(d: DoctorRow) {
   return { id: d.id, userName: d.user.name, specialty: d.specialty, fee: d.consultationFee, experienceYears: d.yearsExperience };
 }
 
+/**
+ * A WhatsApp Flow data-source item's `image` is a base64 JPEG/PNG (no data-uri
+ * prefix), embedded inline in the endpoint response — Flows can't fetch a
+ * remote URL. We read the doctor's own uploaded photo from Doctor.photoUrl
+ * (served from /public), so this tracks whatever the doctor set. Downscaled
+ * hard to a 72px square JPEG to keep the encrypted payload small. Any
+ * miss (no photo, unreadable file, decode error) yields "" — the option then
+ * just renders without a thumbnail rather than breaking the screen.
+ */
+const doctorImageCache = new Map<string, string>();
+async function doctorImageBase64(photoUrl: string | null): Promise<string> {
+  if (!photoUrl) return "";
+  const cached = doctorImageCache.get(photoUrl);
+  if (cached !== undefined) return cached;
+  try {
+    const filePath = path.join(process.cwd(), "public", photoUrl);
+    const buf = await sharp(filePath).resize(72, 72, { fit: "cover" }).jpeg({ quality: 62 }).toBuffer();
+    const b64 = buf.toString("base64");
+    doctorImageCache.set(photoUrl, b64);
+    return b64;
+  } catch {
+    return "";
+  }
+}
+
 async function buildDoctorOptions(doctors: DoctorRow[], lang: Lang) {
-  if (lang === "EN") return doctors.map((d) => doctorOption(toOptionInput(d), {}));
-  const texts = doctors.flatMap((d) => [normalizeDoctorName(d.user.name), d.specialty]);
-  const names = await translateAllCached(texts, lang);
-  return doctors.map((d) => doctorOption(toOptionInput(d), names));
+  const names =
+    lang === "EN"
+      ? {}
+      : await translateAllCached(doctors.flatMap((d) => [normalizeDoctorName(d.user.name), d.specialty]), lang);
+  return Promise.all(
+    doctors.map(async (d) => ({
+      ...doctorOption(toOptionInput(d), names),
+      image: await doctorImageBase64(d.photoUrl),
+    })),
+  );
 }
 
 /** Verified doctors, narrowed by an extra where-clause, who have a real bookable slot right now. */

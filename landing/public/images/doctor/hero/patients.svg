@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<title>Patients</title>
+
+<circle cx="32" cy="21" r="9" fill="#ECFDF5" stroke="#16A34A" stroke-width="3"/>
+<path d="M16 53c1-12 7-19 16-19s15 7 16 19" stroke="#16A34A" stroke-width="3" stroke-linecap="round"/>
+<circle cx="50" cy="25" r="5" stroke="#14B8A6" stroke-width="2.5"/>
+
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<title>Smart Appointments</title>
+
+<rect x="10" y="14" width="44" height="39" rx="7" fill="#ECFDF5" stroke="#16A34A" stroke-width="3"/>
+<path d="M20 9v10M44 9v10M10 26h44M22 36h1M32 36h1M42 36h1M22 45h1M32 45h1" stroke="#16A34A" stroke-width="3" stroke-linecap="round"/>
+
+</svg>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <title>MrDocly — Book a doctor on WhatsApp. No app, no forms.</title>
+    <meta
+      name="description"
+      content="MrDocly turns WhatsApp into your clinic's front desk. Patients book, reschedule, pay and check their queue position in a chat — in English, Hindi or Gujarati. Doctors get a full dashboard behind it."
+    />
+    <meta name="theme-color" content="#F7FBFD" />
+    <link rel="canonical" href="https://mrdocly.example/" />
+
+    <!-- The site's identity is typographic — the wordmark as text, no badge.
+         An icon slot cannot hold text at 16px, so both point at the one
+         exception: the brand plate with an "M" on it. See favicon.svg. -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MrDocly" />
+    <meta property="og:title" content="MrDocly — Book a doctor on WhatsApp" />
+    <meta
+      property="og:description"
+      content="Booking, rescheduling, payment, reminders and queue position — all inside a WhatsApp chat. No app download, no account, no forms."
+    />
+    <!-- 1200x630 PNG. Deliberately not the brand SVG: no major social
+         platform renders SVG in a link preview. -->
+    <meta property="og:image" content="/brand/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MrDocly — book your doctor on WhatsApp. No app, no forms, no account." />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Inter, one family for body and headings both — see `--font-sans`'s
+         comment in globals.css for why the earlier Newsreader/Poppins split
+         got dropped. Weights 400-500 for body, 600-800 for UI emphasis and
+         the `.font-display` heading treatment. -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "MrDocly",
+        "applicationCategory": "HealthApplication",
+        "operatingSystem": "Web, WhatsApp",
+        "description": "WhatsApp-first appointment booking for clinics. Patients book, reschedule, pay and track their queue position in a WhatsApp conversation; doctors manage verification, availability, live queue and consultation notes from a dashboard.",
+        "featureList": [
+          "Booking inside WhatsApp with no app download",
+          "English, Hindi and Gujarati",
+          "Symptom to specialty routing",
+          "Online payment with automatic hold release",
+          "Appointment reminders and live queue position",
+          "Doctor dashboard with queue, consultations and prescriptions",
+          "Admin console for doctor verification"
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <div style="padding: 2rem; font-family: system-ui, sans-serif">
+        <h1>MrDocly</h1>
+        <p>
+          MrDocly lets patients book, reschedule and pay for doctor appointments inside a
+          WhatsApp conversation — no app download and no account. Please enable JavaScript to view
+          the full page, or message us on WhatsApp to book directly.
+        </p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

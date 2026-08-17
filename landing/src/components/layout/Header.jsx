@@ -1,0 +1,174 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Menu, X } from "lucide-react";
+import { Logo } from "./Logo.jsx";
+import { WhatsAppGlyph } from "./WhatsAppGlyph.jsx";
+import { nav } from "@/data/content.js";
+import { APP_URL, whatsappLink } from "@/lib/config.js";
+import { cn } from "@/lib/cn.js";
+
+/**
+ * Header.
+ *
+ * A plain white bar with a hairline underneath, exactly as the design draws
+ * it — the nav is dark on white at every scroll position rather than fading
+ * in over the hero, because the hero's own artwork is pale enough that a
+ * transparent header would leave the links floating with no ground under
+ * them.
+ */
+export function Header() {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // An open drawer must not scroll the page behind it, and Escape must close
+  // it — both are what a visitor expects and neither is free.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 border-b bg-surface transition-shadow duration-300 ease-[var(--ease-swift)]",
+        scrolled || open
+          ? "border-border shadow-[0_1px_0_rgb(255_255_255/0.6),0_8px_24px_-18px_rgb(19_26_54/0.45)]"
+          : "border-border/70",
+      )}
+    >
+      <div className="container-page flex h-16 items-center justify-between gap-4 lg:h-[4.5rem]">
+        <Logo />
+
+        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+          {nav.map((item) => (
+            <NavLink
+              key={item.label}
+              item={item}
+              className="rounded-lg px-3 py-2 text-[0.9375rem] font-medium text-ink transition-colors duration-200 hover:bg-brand-soft hover:text-brand"
+            />
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <a
+            href={whatsappLink()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-whatsapp hidden h-11 rounded-full px-5 text-sm sm:inline-flex"
+          >
+            <WhatsAppGlyph className="size-[18px]" />
+            Book on WhatsApp
+          </a>
+          <a
+            href={`${APP_URL}/login`}
+            className="btn btn-secondary hidden h-11 rounded-full px-5 text-sm sm:inline-flex"
+          >
+            Doctor Login
+          </a>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "Close menu" : "Open menu"}
+            className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-surface text-ink shadow-[var(--edge-light),var(--shadow-xs)] transition-colors duration-200 hover:border-border-strong hover:bg-surface-sunken lg:hidden"
+          >
+            {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
+          </button>
+        </div>
+      </div>
+
+      {open ? (
+        <div
+          id="mobile-nav"
+          className="animate-rise border-t border-border bg-surface shadow-[var(--shadow-soft)] lg:hidden"
+        >
+          <nav aria-label="Mobile" className="container-page flex flex-col py-3">
+            {nav.map((item) => (
+              <NavLink
+                key={item.label}
+                item={item}
+                onNavigate={() => setOpen(false)}
+                className="rounded-lg px-3 py-3 text-base font-medium text-ink transition-colors duration-200 hover:bg-brand-soft hover:text-brand"
+              />
+            ))}
+            <a
+              href={whatsappLink()}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="btn btn-whatsapp mt-3 w-full rounded-full"
+            >
+              <WhatsAppGlyph className="size-5" />
+              Book on WhatsApp
+            </a>
+            <a
+              href={`${APP_URL}/login`}
+              onClick={() => setOpen(false)}
+              className="btn btn-secondary mt-2 w-full rounded-full"
+            >
+              Doctor Login
+            </a>
+          </nav>
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+/**
+ * One nav entry, in whichever form the item calls for.
+ *
+ * `to` items leave for another route and have to be a router Link — an
+ * `<a href="/doctor">` would work but only by reloading the whole SPA, which
+ * throws away the bundle the visitor has already paid for.
+ *
+ * `href` items name a section of the patient page. This header is now shared
+ * with /doctor, where `#for-patients` matches no element and a bare anchor
+ * would do nothing at all, so off "/" the same item becomes a router Link to
+ * "/#for-patients" — App's `ScrollToTop` performs the scroll once the target
+ * page has mounted. On "/" it stays the plain same-page anchor it was, which
+ * keeps the browser's native anchor scroll (and `scroll-padding-top`) rather
+ * than routing to the page the visitor is already on.
+ */
+function NavLink({ item, onNavigate, className }) {
+  const { pathname } = useLocation();
+
+  if (item.to) {
+    return (
+      <Link to={item.to} onClick={onNavigate} className={className}>
+        {item.label}
+      </Link>
+    );
+  }
+
+  if (pathname !== "/") {
+    return (
+      <Link to={{ pathname: "/", hash: item.href }} onClick={onNavigate} className={className}>
+        {item.label}
+      </Link>
+    );
+  }
+
+  return (
+    <a href={item.href} onClick={onNavigate} className={className}>
+      {item.label}
+    </a>
+  );
+}
+
+export { WhatsAppGlyph };
