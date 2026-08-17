@@ -27,6 +27,10 @@ function buildCsp(nonce: string): string {
     `img-src 'self' data: blob:`,
     `font-src 'self' data:`,
     `connect-src 'self'`,
+    // Both would fall back to default-src, but the PWA depends on them, and
+    // an implicit dependency is one a future default-src edit breaks silently.
+    `worker-src 'self'`,
+    `manifest-src 'self'`,
     `frame-ancestors 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

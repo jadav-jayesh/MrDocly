@@ -102,6 +102,19 @@ const nextConfig: NextConfig = {
         source: "/api/public/:path*",
         headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
       },
+      /**
+       * The service worker is the one file that must never be served stale.
+       * A cached sw.js is a worker the app can no longer replace — the fix for
+       * a bad one would be waiting out someone else's cache. `no-cache` still
+       * allows a conditional request, so this costs a 304, not a download.
+       */
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
     ];
   },
 };
