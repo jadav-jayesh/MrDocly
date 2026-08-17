@@ -8,7 +8,7 @@ import { revokeAllSessionsForUser } from "@/lib/auth/session";
 import { hashPassword } from "@/lib/auth/password";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
-import { adminProfileSchema, inviteAdminSchema } from "@/lib/validation/users";
+import { addDoctorSchema, adminProfileSchema, inviteAdminSchema } from "@/lib/validation/users";
 import type { ActionResult } from "@/lib/actions/types";
 
 const TEMP_PASSWORD_CHARS = {
@@ -153,6 +153,97 @@ export async function inviteAdminAction(
     resourceId: created.id,
     ipAddress: await getClientIp(),
     metadata: { userEmail: email, userName: name },
+  });
+
+  revalidatePath("/admin/users");
+  return { success: true, tempPassword };
+}
+
+/**
+ * Creates a doctor account directly, for the doctor who is onboarded over a
+ * phone call instead of finding /register themselves. Until now `/register`
+ * was the only path that could produce a doctor at all, so an admin could
+ * verify, reject, and deactivate doctors but never add one.
+ *
+ * Created already `verified` — an admin filling this form in IS the vetting
+ * step that `verifyDoctorAction` otherwise records, and leaving it `pending`
+ * would mean the admin has to go verify an account they just created by hand
+ * before the doctor can sign in. `reviewedById` still points at the creating
+ * admin so the decision has an owner, and the audit row records both facts.
+ *
+ * Temp password mechanism is `inviteAdminAction`'s: returned to the admin
+ * exactly once, never stored, never logged, shared out-of-band.
+ */
+export async function addDoctorAction(
+  input: unknown,
+): Promise<
+  | { success: true; tempPassword: string }
+  | { success: false; error: string; fieldErrors?: Record<string, string> }
+> {
+  const admin = await requireAdmin();
+  const parsed = addDoctorSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path[0];
+      if (typeof key === "string" && !fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return { success: false, error: "Check the highlighted fields.", fieldErrors };
+  }
+  const data = parsed.data;
+
+  // Same reason as inviteAdminAction: a duplicate has to reach the admin as a
+  // field error, not as a raw Prisma P2002.
+  const existing = await db.user.findUnique({ where: { email: data.email } });
+  if (existing) {
+    return {
+      success: false,
+      error: "That email is already registered.",
+      fieldErrors: { email: "Already registered — every account needs its own email." },
+    };
+  }
+
+  const tempPassword = generateTempPassword();
+  const passwordHash = await hashPassword(tempPassword);
+  const now = new Date();
+
+  const created = await db.user.create({
+    data: {
+      name: data.name,
+      email: data.email,
+      passwordHash,
+      role: "doctor",
+      doctor: {
+        create: {
+          specialty: data.specialty,
+          qualification: data.qualification,
+          registrationNumber: data.registrationNumber,
+          city: data.city,
+          yearsExperience: data.yearsExperience,
+          consultationFee: data.consultationFee,
+          verificationStatus: "verified",
+          verifiedAt: now,
+          reviewedAt: now,
+          reviewedById: admin.id,
+        },
+      },
+    },
+  });
+
+  await logAudit({
+    actorUserId: admin.id,
+    action: "user.add_doctor",
+    resourceType: "User",
+    resourceId: created.id,
+    ipAddress: await getClientIp(),
+    metadata: {
+      userEmail: data.email,
+      doctorName: data.name,
+      specialty: data.specialty,
+      // Records that no separate doctor.verify row will ever exist for this
+      // account — the creation was the decision.
+      verifiedOnCreate: true,
+    },
   });
 
   revalidatePath("/admin/users");

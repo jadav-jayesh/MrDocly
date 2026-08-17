@@ -4,6 +4,7 @@ import { getUsers, getUserTabCounts, USERS_PAGE_SIZE } from "@/lib/data/users";
 import { resolveUserFilter, resolveUserTab } from "@/lib/constants/users";
 import { UsersTable } from "./UsersTable";
 import { UserRoleTabs } from "@/components/admin/UserRoleTabs";
+import { AddDoctorDialog } from "@/components/admin/AddDoctorDialog";
 import { InviteAdminDialog } from "@/components/admin/InviteAdminDialog";
 import { Pager } from "@/components/ui/Pager";
 
@@ -41,9 +42,17 @@ export default async function UsersPage({
           <h1 className="font-semibold text-[1.375rem] text-ink">User Management</h1>
           <p className="text-[13.5px] text-ink-muted">{COPY[tab]}</p>
         </div>
-        {/* Only on the tab it belongs to — inviting an admin from the doctors
-            list was the kind of adjacency the tabs exist to remove. */}
-        {tab === "admin" ? <InviteAdminDialog /> : null}
+        {/* Each tab gets only the create action for its own population — an
+            "Invite admin" button on the doctors list was the kind of adjacency
+            the tabs exist to remove.
+
+            ml-auto, not just the parent's justify-between: once the header
+            wraps, the button sits alone on its own line, and justify-between
+            has nothing to distribute there — it would fall back to the left
+            edge on every narrow screen. */}
+        <div className="ml-auto shrink-0">
+          {tab === "admin" ? <InviteAdminDialog /> : <AddDoctorDialog />}
+        </div>
       </div>
 
       <UserRoleTabs tab={tab} q={q} counts={counts} />
