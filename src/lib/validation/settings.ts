@@ -22,7 +22,35 @@ export const platformSettingsSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+  // The number patients message to book — the one behind
+  // WHATSAPP_PHONE_NUMBER_ID. Separate from supportWhatsapp above: that one is
+  // the admin line a locked-out doctor calls, and pointing patients at it would
+  // put booking traffic in the support inbox. Doctors' booking QR codes encode
+  // this, so a wrong value here is printed onto paper.
+  // Empty is a legitimate value here, unlike supportWhatsapp: the column
+  // defaults to "" precisely so an unconfigured booking number is
+  // distinguishable from a configured one, and doctors' QR cards show a
+  // "not available yet" notice instead of encoding a placeholder.
+  //
+  // Requiring it made every OTHER setting unsavable until it was filled in —
+  // and silently, since react-hook-form blocks the submit before the action
+  // runs, so no error toast ever appeared.
+  bookingWhatsapp: z
+    .union([
+      z.literal(""),
+      z.string().trim().regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+    ]),
+  // Master switch. Kept alongside the rate rather than folded into it so the
+  // configured rate survives being switched off (see PlatformSettings).
+  commissionEnabled: z.boolean(),
   defaultCommissionPercent: commissionPercentSchema,
+  // Days a captured payment waits before it can be paid out. Must cover
+  // PhonePe's own settlement to the platform bank — a shorter hold means
+  // paying doctors out of float.
+  payoutHoldDays: z.coerce.number().int().min(0, "Can't be negative").max(30, "30 days is the practical maximum"),
+  // Entered in rupees, stored in paise — every other money value in the
+  // payout system is paise, and mixing the two units is how ₹500 becomes ₹5.
+  minPayoutRupees: z.coerce.number().int().min(0, "Can't be negative").max(100_000),
 });
 export type PlatformSettingsInput = z.input<typeof platformSettingsSchema>;
 

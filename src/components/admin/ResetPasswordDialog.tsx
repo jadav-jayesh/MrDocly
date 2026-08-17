@@ -52,9 +52,11 @@ export function ResetPasswordDialog({ userId, userName }: { userId: string; user
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost">
-          <KeyRound className="size-3.5" aria-hidden />
-          Reset password
+        {/* Icon-only: this sits in a table row alongside two other
+            per-row controls, and three stacked text buttons per row read as
+            a toolbar bolted onto every line. Name comes from the label. */}
+        <Button size="sm" variant="ghost" className="size-9 px-0" aria-label="Reset password" title="Reset password">
+          <KeyRound className="size-4" aria-hidden />
         </Button>
       </DialogTrigger>
       {tempPassword ? (

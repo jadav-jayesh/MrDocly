@@ -52,6 +52,10 @@ export function ChangePasswordDialog() {
       }}
     >
       <DialogTrigger asChild>
+        {/* Label always visible. It used to collapse to an icon below `sm`,
+            which earned its place while this sat in the header next to Sign
+            out; both remaining callers are card bodies with room to spare,
+            where a bare key icon is just unlabelled. */}
         <Button variant="secondary" size="sm">
           <KeyRound className="size-3.5" aria-hidden />
           Change password

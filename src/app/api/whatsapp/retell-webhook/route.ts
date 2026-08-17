@@ -7,7 +7,9 @@ import { guessGenderFromName } from "@/lib/gender-from-name";
 import { findSessionForScheduledAt } from "@/lib/slots";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
-import { initiateRefundIfPaid } from "@/lib/refunds";
+import { releasePaymentForReplacement } from "@/lib/payment-carryover";
+import { moveConsultationCredit } from "@/lib/data/earnings";
+import { parseDoctorTag } from "@/lib/whatsapp-link";
 import { handleReviewRatingTap, findPendingReview, completePendingReview } from "@/lib/review-request";
 
 /**
@@ -254,11 +256,32 @@ async function claimMessage(id: string): Promise<boolean> {
   }
 }
 
+/**
+ * The doctor a booking QR names, if this message came from scanning one.
+ *
+ * The tag arrives in text the patient can see and edit, so anyone can type
+ * `[ref:anything]` — an id only counts once it resolves to a doctor who is
+ * actually verified. An unverified or rejected doctor's old QR must not keep
+ * taking bookings.
+ */
+async function resolvePresetDoctor(text: string) {
+  const doctorId = parseDoctorTag(text);
+  if (!doctorId) return null;
+  const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
+  if (!doctor || doctor.verificationStatus !== "verified") return null;
+  return doctor;
+}
+
 async function handleIncomingText(patientPhone: string, text: string) {
+  // Scanning a doctor's QR is an explicit "book with this doctor", so it takes
+  // the same priority a greeting does: ahead of finishing a stray review, and
+  // starting from a clean session rather than resuming a half-finished one.
+  const presetDoctor = await resolvePresetDoctor(text);
+
   // A deliberate "start over" still takes priority over completing a stray
   // review — check that first, then only treat this message as a review
   // comment if one is genuinely still awaited for this phone.
-  if (!isFreshStartTrigger(text) && (await findPendingReview(patientPhone))) {
+  if (!presetDoctor && !isFreshStartTrigger(text) && (await findPendingReview(patientPhone))) {
     try {
       const result = await completePendingReview(patientPhone, text);
       if (result) {
@@ -273,11 +296,16 @@ async function handleIncomingText(patientPhone: string, text: string) {
     return;
   }
 
-  if (isFreshStartTrigger(text)) {
+  if (presetDoctor || isFreshStartTrigger(text)) {
     await db.retellWhatsAppSession.delete({ where: { patientPhone } }).catch(() => {});
     try {
       await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
-        bodyText: "Welcome to MrDocly! 👋 Tap below to get started.",
+        bodyText: presetDoctor
+          ? `Welcome to MrDocly! 👋 Let's get you booked with ${normalizeDoctorName(presetDoctor.user.name)}.`
+          : "Welcome to MrDocly! 👋 Tap below to get started.",
+        // Only sent when there IS one: the Flow's LANGUAGE_SELECT screen gets
+        // its usual bare payload otherwise, exactly as before.
+        ...(presetDoctor ? { data: { preset_doctor_id: presetDoctor.id } } : {}),
       });
     } catch (err) {
       console.error("Failed to send WhatsApp Flow on fresh start:", err);
@@ -412,20 +440,16 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
   // was for seeing this doctor, not for that specific Flow session. Never
   // refund a carried-forward payment; only refund if it was NEVER actually
   // paid (payment_pending held that never completed).
-  const alreadyPaidAmountPaise = existingActive?.paymentStatus === "paid" ? existingActive.paymentAmountPaise : null;
-  if (existingActive) {
-    if (alreadyPaidAmountPaise == null) {
-      const full = await db.appointment.findUnique({ where: { id: existingActive.id }, include: { doctor: { include: { user: true } } } });
-      if (full) await initiateRefundIfPaid(full);
-    }
-    await db.appointment.update({ where: { id: existingActive.id }, data: { status: "cancelled" } });
-  }
+  // Cancels the row being replaced and hands back whatever payment moves to
+  // the replacement — see src/lib/payment-carryover.ts for why it's a move
+  // rather than a copy.
+  const carried = existingActive ? await releasePaymentForReplacement(existingActive) : null;
 
   // A doctor with a real fee (and PhonePe actually configured) gets a
   // hold-until-paid booking instead of an instant one. Skipped when
   // carrying forward an already-paid amount from above — never charge the
   // patient twice.
-  const needsPayment = alreadyPaidAmountPaise == null && doctor.consultationFee > 0 && isPhonePeConfigured();
+  const needsPayment = carried == null && doctor.consultationFee > 0 && isPhonePeConfigured();
   const holdExpiresAt = needsPayment ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) : null;
 
   const session = await findSessionForScheduledAt(doctor.id, scheduledFor);
@@ -466,17 +490,22 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
           status: needsPayment ? "payment_pending" : "confirmed",
           ...(needsPayment
             ? { paymentStatus: "pending", paymentHoldExpiresAt: holdExpiresAt }
-            : alreadyPaidAmountPaise != null
+            : carried
               ? {
                   paymentStatus: "paid",
-                  paymentAmountPaise: alreadyPaidAmountPaise,
+                  paymentAmountPaise: carried.amountPaise,
                   paymentCompletedAt: new Date(),
+                  // Carried across with the payment — without it this row is
+                  // "paid" with no PhonePe order behind it, and a later
+                  // cancellation can't refund the patient at all
+                  // (initiateRefundIfPaid bails on a null order id).
+                  phonepeOrderId: carried.orderId,
                   // Carry the original payment's commission snapshot across
                   // with the payment itself — this is the same money, just
                   // moved to the replacement row, so it must not be re-rated
                   // at today's rate (nor left null and vanish from earnings).
-                  commissionPercent: existingActive?.commissionPercent ?? null,
-                  commissionAmountPaise: existingActive?.commissionAmountPaise ?? null,
+                  commissionPercent: carried.commissionPercent,
+                  commissionAmountPaise: carried.commissionAmountPaise,
                 }
               : {}),
         },
@@ -491,6 +520,13 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
       return;
     }
     throw err;
+  }
+
+  // The doctor's credit follows the payment onto the replacement row. A move,
+  // not a second credit — same rupees, and the replacement is the row that
+  // now has to reach "completed" before any of it becomes payable.
+  if (existingActive && carried) {
+    await moveConsultationCredit(existingActive.id, appointment.id);
   }
 
   const replacedSlot = existingActive ? { scheduledFor: existingActive.scheduledFor } : undefined;

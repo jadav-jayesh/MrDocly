@@ -24,6 +24,21 @@ function parseJson<T>(raw: string, fallback: T): T {
   }
 }
 
+/**
+ * Everything on this page that isn't the profile form has to line up with it,
+ * and the form lays itself out as `1fr` + a 21rem sidebar across the full
+ * container. Matching that grid — with an empty second column — is what makes
+ * these cards the same width as the ones above them, instead of the narrower,
+ * separately-centered `max-w-3xl` column they used to sit in.
+ */
+function FormColumn({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="lg:grid lg:grid-cols-[1fr_21rem] lg:gap-6">
+      <div className="space-y-5">{children}</div>
+    </div>
+  );
+}
+
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
@@ -61,7 +76,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
         <StatusBadge status={doctor.verificationStatus} />
       </div>
 
-      <div className="mx-auto max-w-3xl space-y-5">
+      <FormColumn>
         {doctor.verificationStatus === "rejected" && doctor.rejectionReason ? (
           <div className="flex gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-4">
             <span className="icon-plate icon-plate-danger size-9 shrink-0">
@@ -79,7 +94,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
             <DoctorActions doctorId={doctor.id} doctorName={doctor.user.name} />
           </Card>
         ) : null}
-      </div>
+      </FormColumn>
 
       {/* Same editable form the doctor uses on their own profile page —
           lets admin fix a typo'd fee/clinic/hours on the doctor's behalf
@@ -87,6 +102,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
           upload and the sign-out card stay hidden via variant="admin". */}
       <ProfileForm
         variant="admin"
+        accountEmail={doctor.user.email}
         onSubmitAction={adminUpdateDoctorProfileAction.bind(null, doctor.id)}
         defaultValues={{
           name: doctor.user.name,
@@ -110,11 +126,12 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
         photoUrl={doctor.photoUrl}
       />
 
-      <div className="mx-auto max-w-3xl space-y-5">
+      <FormColumn>
         <DoctorCommissionCard
           doctorId={doctor.id}
           commissionPercent={doctor.commissionPercent}
           defaultCommissionPercent={settings.defaultCommissionPercent}
+          commissionEnabled={settings.commissionEnabled}
         />
 
         <Card>
@@ -145,7 +162,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
             <Field label="Reviewed by" value={doctor.reviewedBy?.name ?? null} />
           </CardContent>
         </Card>
-      </div>
+      </FormColumn>
     </div>
   );
 }

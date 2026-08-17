@@ -4,12 +4,14 @@ const requireAdminMock = vi.fn();
 const findUniqueMock = vi.fn();
 const countMock = vi.fn();
 const updateMock = vi.fn();
+const createMock = vi.fn();
 const revokeAllSessionsMock = vi.fn();
 const logAuditMock = vi.fn();
 
 vi.mock("@/lib/auth/guards", () => ({ requireAdmin: requireAdminMock }));
 vi.mock("@/lib/auth/session", () => ({ revokeAllSessionsForUser: revokeAllSessionsMock }));
 vi.mock("@/lib/auth/audit", () => ({ logAudit: logAuditMock }));
+vi.mock("@/lib/auth/password", () => ({ hashPassword: vi.fn().mockResolvedValue("hashed") }));
 vi.mock("@/lib/request-info", () => ({ getClientIp: vi.fn().mockResolvedValue("1.2.3.4") }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/db", () => ({
@@ -18,11 +20,23 @@ vi.mock("@/lib/db", () => ({
       findUnique: findUniqueMock,
       count: countMock,
       update: updateMock,
+      create: createMock,
     },
   },
 }));
 
-const { setUserActiveAction } = await import("@/lib/actions/users");
+const { setUserActiveAction, addDoctorAction } = await import("@/lib/actions/users");
+
+const DOCTOR_INPUT = {
+  name: "Asha Rao",
+  email: "Asha@Example.com",
+  specialty: "Cardiology",
+  qualification: "MBBS, MD",
+  registrationNumber: "MH-12345",
+  city: "Pune",
+  yearsExperience: 9,
+  consultationFee: 500,
+};
 
 const ADMIN = { id: "admin-1", email: "admin@example.com", name: "Admin", role: "admin" };
 
@@ -31,8 +45,63 @@ beforeEach(() => {
   findUniqueMock.mockReset();
   countMock.mockReset();
   updateMock.mockReset();
+  createMock.mockReset().mockResolvedValue({ id: "doc-new" });
   revokeAllSessionsMock.mockReset();
   logAuditMock.mockReset();
+});
+
+/** First argument of the first call, asserted rather than indexed — `noUncheckedIndexedAccess` is on. */
+function firstCallArg(mock: ReturnType<typeof vi.fn>) {
+  const call = mock.mock.calls[0];
+  if (!call) throw new Error("Expected the mock to have been called");
+  return call[0];
+}
+
+describe("addDoctorAction", () => {
+  it("creates the doctor already verified, so no second manual step is needed", async () => {
+    findUniqueMock.mockResolvedValue(null);
+    const result = await addDoctorAction(DOCTOR_INPUT);
+
+    expect(result.success).toBe(true);
+    const doctor = firstCallArg(createMock).data.doctor.create;
+    expect(doctor.verificationStatus).toBe("verified");
+    expect(doctor.verifiedAt).toBeInstanceOf(Date);
+    // The creating admin owns the decision, same as verifyDoctorAction would.
+    expect(doctor.reviewedById).toBe(ADMIN.id);
+  });
+
+  it("creates a doctor-role user with a hashed temp password it returns exactly once", async () => {
+    findUniqueMock.mockResolvedValue(null);
+    const result = await addDoctorAction(DOCTOR_INPUT);
+
+    expect(result.success && result.tempPassword).toMatch(/^[A-Za-z2-9]{12}$/);
+    const user = firstCallArg(createMock).data;
+    expect(user.role).toBe("doctor");
+    expect(user.passwordHash).toBe("hashed");
+    // Normalized by the schema — the same address typed with capitals must
+    // not slip past the unique constraint as a second account.
+    expect(user.email).toBe("asha@example.com");
+    // The plaintext must never reach the audit trail.
+    expect(JSON.stringify(firstCallArg(logAuditMock))).not.toContain(
+      result.success ? result.tempPassword : "",
+    );
+  });
+
+  it("rejects a duplicate email as a field error rather than a Prisma crash", async () => {
+    findUniqueMock.mockResolvedValue({ id: "existing", email: "asha@example.com" });
+    const result = await addDoctorAction(DOCTOR_INPUT);
+
+    expect(result).toMatchObject({ success: false, fieldErrors: { email: expect.any(String) } });
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid input before touching the database", async () => {
+    const result = await addDoctorAction({ ...DOCTOR_INPUT, email: "not-an-email", specialty: "Astrology" });
+
+    expect(result.success).toBe(false);
+    expect(findUniqueMock).not.toHaveBeenCalled();
+    expect(createMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("setUserActiveAction", () => {

@@ -14,7 +14,7 @@
 /** Commission is stored as a percent (8 means 8%), not a fraction. */
 export const MAX_COMMISSION_PERCENT = 100;
 
-export type CommissionSource = "override" | "default";
+export type CommissionSource = "override" | "default" | "disabled";
 
 export type ResolvedCommission = {
   percent: number;
@@ -27,11 +27,18 @@ export type ResolvedCommission = {
  * Note `0` is a real, meaningful override (a zero-commission doctor) and must
  * NOT fall through to the default — hence the explicit null check rather than
  * a `||` fallback.
+ *
+ * `enabled` is the platform master switch (`PlatformSettings.commissionEnabled`)
+ * and is checked FIRST: while commission is off, everyone is free, including
+ * doctors carrying a negotiated override. Defaults to true so a caller that
+ * predates the switch keeps charging rather than silently going to zero.
  */
 export function resolveCommission(
   doctorPercent: number | null | undefined,
   defaultPercent: number,
+  enabled = true,
 ): ResolvedCommission {
+  if (!enabled) return { percent: 0, source: "disabled" };
   if (doctorPercent == null) return { percent: defaultPercent, source: "default" };
   return { percent: doctorPercent, source: "override" };
 }

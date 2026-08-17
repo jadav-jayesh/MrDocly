@@ -17,12 +17,16 @@ export default async function SettingsPage() {
         <p className="text-[13.5px] text-ink-muted">Platform-wide configuration.</p>
       </div>
 
-      <div className="mx-auto max-w-3xl">
+      <div>
         <SettingsForm
           defaultValues={{
             supportEmail: settings.supportEmail,
             supportWhatsapp: settings.supportWhatsapp,
+            bookingWhatsapp: settings.bookingWhatsapp,
+            commissionEnabled: settings.commissionEnabled,
             defaultCommissionPercent: settings.defaultCommissionPercent,
+            payoutHoldDays: settings.payoutHoldDays,
+            minPayoutRupees: settings.minPayoutPaise / 100,
           }}
         />
       </div>

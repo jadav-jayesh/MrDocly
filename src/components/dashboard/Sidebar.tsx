@@ -10,8 +10,8 @@ import {
   ListOrdered,
   History,
   UserRound,
+  Wallet,
   CalendarDays,
-  ClipboardList,
   ScrollText,
   Star,
   Settings,
@@ -21,34 +21,57 @@ import {
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/auth/roles";
 
-// "Dashboard" and "Profile" said nothing about what's actually there —
-// "Overview" and "Practice Profile" state the aim. The other three were
-// already purpose-stating (who's today, who's waiting now, what happened
-// before), so they're left alone.
+// "Dashboard" said nothing about what's actually there; "Overview" states
+// the aim. The other three were already purpose-stating (who's today, who's
+// waiting now, what happened before), so they're left alone.
+//
+// The profile entry is plain "Profile" rather than "Practice Profile": the
+// header's account block leads to the same page, and one destination under
+// two different names reads as two places.
 const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/patients", label: "Today's Patients", icon: Users },
   { href: "/dashboard/queue", label: "Current Queue", icon: ListOrdered },
   { href: "/dashboard/consultations", label: "Consultation History", icon: History },
   { href: "/dashboard/reviews", label: "Patient Reviews", icon: Star },
-  { href: "/dashboard/profile", label: "Practice Profile", icon: UserRound },
+  { href: "/dashboard/earnings", label: "Earnings", icon: Wallet },
+  { href: "/dashboard/profile", label: "Profile", icon: UserRound },
 ];
 
 // Doctor verification lives inside User Management (a doctor's account
 // and their verification decision are the same row, not two workflows),
-// so there's no separate "Doctors" entry here.
+// so there's no separate "Doctors" entry here. Appointments and
+// consultations were likewise two entries onto two near-identical
+// read-only tables — they're one "Oversight" entry with a `?type=` filter.
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/users", label: "Doctor Management", icon: Users, matchAlso: "/admin/doctors" },
-  { href: "/admin/appointments", label: "Appointment Oversight", icon: CalendarDays },
-  { href: "/admin/consultations", label: "Consultation Records", icon: ClipboardList },
+  { href: "/admin/users", label: "User Management", icon: Users, matchAlso: "/admin/doctors" },
+  { href: "/admin/oversight", label: "Oversight", icon: CalendarDays },
+  { href: "/admin/payouts", label: "Payouts", icon: Wallet },
   { href: "/admin/audit-log", label: "Audit Log", icon: ScrollText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
+  // Last, and matching the doctor list's own final entry: personal account
+  // below platform-wide ones. Reachable from the header account block too —
+  // the nav entry is what makes it findable without knowing that.
+  { href: "/admin/profile", label: "Profile", icon: UserRound },
 ];
 
-const NAV_BY_ROLE: Record<Role, { home: string; sectionLabel: string; ariaLabel: string; items: typeof DOCTOR_NAV_ITEMS }> = {
-  doctor: { home: "/dashboard", sectionLabel: "Doctor Portal", ariaLabel: "Dashboard", items: DOCTOR_NAV_ITEMS },
-  admin: { home: "/admin", sectionLabel: "Admin Console", ariaLabel: "Admin", items: ADMIN_NAV_ITEMS },
+const NAV_BY_ROLE: Record<
+  Role,
+  { home: string; sectionLabel: string; ariaLabel: string; items: typeof DOCTOR_NAV_ITEMS }
+> = {
+  doctor: {
+    home: "/dashboard",
+    sectionLabel: "Doctor Portal",
+    ariaLabel: "Dashboard",
+    items: DOCTOR_NAV_ITEMS,
+  },
+  admin: {
+    home: "/admin",
+    sectionLabel: "Admin Console",
+    ariaLabel: "Admin",
+    items: ADMIN_NAV_ITEMS,
+  },
 };
 
 const COLLAPSE_STORAGE_KEY = "mrdocly-sidebar-collapsed";

@@ -46,6 +46,24 @@ export function describeAuditEvent(event: AuditEventLike): string {
       return email ? `Reactivated ${email}` : "Reactivated a user";
     case "user.deactivate":
       return email ? `Deactivated ${email}` : "Deactivated a user";
+    case "payout.create":
+      return "Created a payout";
+    case "payout.paid":
+      return "Recorded a payout as paid";
+    case "payout.failed":
+      return "Marked a payout as failed";
+    case "payout_account.update":
+      return "Updated their payout account";
+    case "payout_account.verify":
+      return "Verified a doctor's payout account";
+    case "payout_account.reject":
+      return "Rejected a doctor's payout account";
+    case "user.email_change":
+      return name ? `Changed ${name}'s login email` : "Changed a login email";
+    case "user.add_doctor":
+      return name ? `Added ${name} as a verified doctor` : "Added a doctor";
+    case "user.invite_admin":
+      return email ? `Created an admin account for ${email}` : "Created an admin account";
     case "consultation.start":
       return "Started a consultation";
     case "consultation.complete":

@@ -131,6 +131,9 @@ model Doctor {
   consultations         Consultation[]
   availabilityOverrides DoctorAvailabilityOverride[]
   reviews               Review[]
+  earningEntries        EarningEntry[]
+  payouts               Payout[]
+  payoutAccount         DoctorPayoutAccount?
 
   @@index([verificationStatus])
 }
@@ -247,6 +250,8 @@ model Appointment {
 
   consultation Consultation?
   refundEvents RefundEvent[]
+  /// What this appointment earned the doctor. At most one — see EarningEntry.
+  earningEntry EarningEntry?
 
   // DB-level double-booking guard: a partial UNIQUE index on
   // (doctorId, scheduledFor), filtered to active statuses — added via raw
@@ -382,6 +387,120 @@ model LoginAttempt {
   @@index([ipAddress, createdAt])
 }
 
+/// Where a doctor's payout money is actually sent. One per doctor, and never
+/// used until an admin has verified it — see `status`.
+///
+/// Account number and IFSC are stored in the clear, which is the accepted
+/// ceiling for now: they're needed verbatim to make the transfer, they're
+/// only ever read inside `requireAdmin()`-guarded server code, and the UI
+/// masks all but the last 4. Upgrade path is app-level encryption with a key
+/// from env, decrypted only when a transfer file is generated.
+model DoctorPayoutAccount {
+  id       String @id @default(cuid())
+  doctorId String @unique
+  doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  /// "bank" | "upi"
+  method            String
+  accountHolderName String
+  accountNumber     String? // bank only
+  ifsc              String? // bank only
+  upiVpa            String? // upi only
+
+  /// "unverified" | "verified" | "rejected". Any edit resets this to
+  /// "unverified" — a swapped account must not silently receive the next
+  /// transfer on the strength of an approval given for a different one.
+  status       String    @default("unverified")
+  verifiedAt   DateTime?
+  /// Admin User.id. No FK relation, for the same reason as
+  /// `Doctor.reviewedById`.
+  verifiedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Append-only ledger of what the platform owes each doctor, in PAISE.
+/// Payable balance is `SUM(netPaise) WHERE status = "payable"`.
+///
+/// Deliberately its own table rather than a `payoutId` column on Appointment:
+/// a refund that lands after a payout has already gone out needs a NEGATIVE
+/// row with no appointment of its own, and a reschedule needs the money to
+/// move between appointment rows without ever being credited twice. Both are
+/// real cases in this codebase, not hypotheticals.
+model EarningEntry {
+  id       String @id @default(cuid())
+  doctorId String
+  doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  /// The visit this credits. Null for reversals and manual adjustments, which
+  /// have no appointment of their own. UNIQUE is the real guarantee here: a
+  /// replayed PhonePe webhook physically cannot credit the same payment twice.
+  appointmentId String?      @unique
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+
+  /// "consultation" | "refund_reversal" | "adjustment"
+  type String
+
+  /// All three are signed, and NEGATIVE on a reversal — a clawback is a row
+  /// that makes the next payout smaller, never an edit to a settled one.
+  grossPaise      Int
+  commissionPaise Int
+  netPaise        Int
+
+  /// "pending" (hold not elapsed / visit not finished) | "payable" | "paid" |
+  /// "void" (refunded before it was ever paid out).
+  status String @default("pending")
+
+  /// End of the hold window: `capture + PlatformSettings.payoutHoldDays`. The
+  /// hold has to outlast PhonePe's own settlement to the platform bank —
+  /// money that hasn't arrived can't be paid out.
+  availableAt DateTime
+
+  payoutId String?
+  payout   Payout? @relation(fields: [payoutId], references: [id])
+
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([doctorId, status])
+  @@index([payoutId])
+}
+
+/// One transfer to one doctor, covering N ledger entries.
+model Payout {
+  id       String @id @default(cuid())
+  doctorId String
+  doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  /// Bounds of what it covers — the earliest and latest entry in it, not a
+  /// calendar month, since payout runs are ad hoc.
+  periodStart DateTime
+  periodEnd   DateTime
+
+  grossPaise      Int
+  commissionPaise Int
+  netPaise        Int
+
+  /// "draft" (entries locked, money not sent) | "processing" | "paid" |
+  /// "failed" (entries released back to payable).
+  status String @default("draft")
+  /// "manual_bank" (a human transfers and records the UTR) | "phonepe_payout"
+  method String @default("manual_bank")
+  /// UTR or PhonePe payout id — the proof the money left.
+  reference     String?
+  failureReason String?
+
+  /// Admin User.id who created it. No FK, as elsewhere.
+  initiatedById String
+  initiatedAt   DateTime  @default(now())
+  paidAt        DateTime?
+
+  entries EarningEntry[]
+
+  @@index([doctorId, status])
+}
+
 /// Singleton row (fixed id "default") for platform-wide, admin-editable
 /// values that don't belong to any one User/Doctor — currently just the
 /// support contact shown on the login page for a locked-out doctor.
@@ -392,10 +511,43 @@ model PlatformSettings {
   supportEmail     String   @default("support@mrdocly.test")
   supportWhatsapp  String   @default("+910000000000")
 
+  /// The WhatsApp business number patients message to book — the one behind
+  /// WHATSAPP_PHONE_NUMBER_ID. Stored separately because that env var is a
+  /// Meta-internal ID, not a dialable number, and a wa.me link needs the
+  /// number itself. Distinct from supportWhatsapp, which is the admin line a
+  /// locked-out doctor calls; sending patients there would put booking
+  /// traffic in the support inbox.
+  /// Empty until an admin sets it. Deliberately NOT a placeholder number like
+  /// supportWhatsapp's: doctors' QR codes encode this, and a placeholder that
+  /// parses as a valid number would be printed onto posters pointing at a
+  /// number nobody answers. Empty is the only value that can't be mistaken
+  /// for configured.
+  bookingWhatsapp  String   @default("")
+
   /// Platform commission (percent of the consultation fee) charged to any
   /// doctor who has no explicit override of their own. See
   /// `Doctor.commissionPercent` and src/lib/commission.ts.
   defaultCommissionPercent Float @default(10)
+
+  /// Master switch for the whole commission engine. False means the platform
+  /// takes nothing from anyone — the launch-phase "free for doctors" mode —
+  /// and it OVERRIDES per-doctor rates too, so turning it off can't leave a
+  /// doctor with a negotiated override still being billed. Deliberately a
+  /// separate flag rather than "set the default to 0": the configured rates
+  /// survive untouched, so switching commission back on is one click instead
+  /// of re-entering every rate from memory.
+  commissionEnabled Boolean @default(true)
+
+  /// Days a captured payment sits at "pending" before it can be paid out.
+  /// Must be at least PhonePe's own settlement cycle to the platform bank
+  /// (T+1/T+2) — the platform can't disburse money it hasn't received — and
+  /// doubles as the window in which a cancellation voids an entry instead of
+  /// having to be clawed back out of a completed transfer.
+  payoutHoldDays Int @default(3)
+
+  /// Floor for creating a payout, in paise. Below it the balance rolls into
+  /// the next run rather than spending a transfer fee on ₹50.
+  minPayoutPaise Int @default(50000)
 
   updatedAt        DateTime @updatedAt
 }

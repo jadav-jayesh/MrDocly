@@ -89,12 +89,20 @@ async function upsertPendingDoctor(email: string, name: string, passwordHash: st
  * rejected by hand while testing comes back verified rather than staying
  * rejected and quietly vanishing from the public listing.
  *
- * `photoUrl` is deliberately not set. There is no upload flow yet, and the
- * alternative — pointing these rows at stock portraits — would put a photo
- * of a real person who is not this doctor on a page that says "verified".
- * The consumer renders an initials avatar when it is null, which is the
- * honest default and the path that runs in production for every doctor who
- * hasn't uploaded one.
+ * `photoUrl` is deliberately LEFT ALONE — neither set nor cleared.
+ *
+ * These rows are never given a stock portrait: that would put a photo of a
+ * real person who is not this doctor on a page that says "verified", and the
+ * consumer renders an initials avatar when it's null anyway, which is the
+ * honest default and the path production takes for every doctor who hasn't
+ * uploaded one.
+ *
+ * But it must not be reset to null either, which it used to be. There IS an
+ * upload flow now (`updateProfilePhotoAction`), so a doctor's real uploaded
+ * photo lives in this column — and forcing it back to null on every seed run
+ * silently unlinked it, leaving the file orphaned under public/uploads and
+ * the profile back to initials. "Re-running the seed is a reset" applies to
+ * the state this script owns, not to a doctor's own uploaded content.
  */
 async function upsertVerifiedDoctor(
   email: string,
@@ -104,7 +112,6 @@ async function upsertVerifiedDoctor(
 ) {
   const verifiedState = {
     ...fields,
-    photoUrl: null,
     verificationStatus: "verified",
     verifiedAt: new Date(),
     rejectionReason: null,

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { requireDoctorAccount } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
+import { getPlatformSettings } from "@/lib/data/settings";
+import { bookingDeepLink } from "@/lib/whatsapp-link";
 import { ProfileForm } from "./ProfileForm";
+import { BookingQrCard } from "./BookingQrCard";
 
 export const metadata: Metadata = { title: "Profile — MrDocly" };
 export const dynamic = "force-dynamic";
@@ -18,9 +21,15 @@ function parseJson<T>(raw: string, fallback: T): T {
 export default async function ProfilePage() {
   const user = await requireDoctorAccount();
 
-  const doctor = await db.doctor.findUniqueOrThrow({
-    where: { id: user.doctorId },
-    include: { user: true },
+  const [doctor, settings] = await Promise.all([
+    db.doctor.findUniqueOrThrow({ where: { id: user.doctorId }, include: { user: true } }),
+    getPlatformSettings(),
+  ]);
+
+  const bookingLink = bookingDeepLink({
+    bookingWhatsapp: settings.bookingWhatsapp,
+    doctorName: doctor.user.name,
+    doctorId: doctor.id,
   });
 
   const languages = parseJson<string[]>(doctor.languages, []);
@@ -58,6 +67,14 @@ export default async function ProfilePage() {
         reviewCount={doctor.reviewCount}
         photoUrl={doctor.photoUrl}
       />
+
+      {/* Below the form, not inside it: nothing here is an editable field, and
+          ProfileForm's dirty/save state has no business tracking it. */}
+      {/* Same grid shape as ProfileForm's own, so this lands under its main
+          column rather than spanning the sidebar too. */}
+      <div className="mt-5 lg:grid lg:grid-cols-[1fr_21rem] lg:items-start lg:gap-6">
+        <BookingQrCard link={bookingLink} doctorName={doctor.user.name} />
+      </div>
     </div>
   );
 }

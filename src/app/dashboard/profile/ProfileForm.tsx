@@ -99,6 +99,7 @@ export function ProfileForm({
   reviewCount,
   photoUrl,
   variant = "self",
+  accountEmail,
   onSubmitAction = updateProfileAction,
 }: {
   defaultValues: ProfileInput;
@@ -117,6 +118,13 @@ export function ProfileForm({
    * profile being viewed).
    */
   variant?: "self" | "admin";
+  /**
+   * The doctor's login email. Admin variant only — passing it renders the
+   * field and submits it alongside the profile. Kept out of `profileSchema`
+   * (and so out of react-hook-form here) because the doctor's own copy of
+   * this form must never offer it.
+   */
+  accountEmail?: string;
   onSubmitAction?: (input: unknown) => Promise<ActionResult>;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -163,6 +171,14 @@ export function ProfileForm({
     reset,
     formState: { errors, isDirty },
   } = useForm<ProfileInput>({ resolver: zodResolver(profileSchema), defaultValues });
+
+  // Email is tracked outside react-hook-form so `ProfileInput` stays exactly
+  // the doctor-facing shape. `savedEmail` is the baseline a successful save
+  // re-points, mirroring what `reset(data)` does for the rest of the form.
+  const [savedEmail, setSavedEmail] = useState(accountEmail ?? "");
+  const [email, setEmail] = useState(accountEmail ?? "");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const emailDirty = accountEmail != null && email.trim().toLowerCase() !== savedEmail.toLowerCase();
 
   const values = watch();
   const languages = values.languages ?? [];
@@ -222,11 +238,16 @@ export function ProfileForm({
   };
 
   const onSubmit = handleSubmit((data) => {
+    setEmailError(null);
     startTransition(async () => {
-      const result = await onSubmitAction(data);
+      const result = await onSubmitAction(accountEmail != null ? { ...data, email } : data);
       if (result.success) {
         push({ title: "Profile saved", variant: "success" });
         reset(data); // clears isDirty so the sticky bar reflects the save
+        setSavedEmail(email.trim().toLowerCase());
+      } else if (result.fieldErrors?.email) {
+        // Shown on the field itself — a toast can't say which address is taken.
+        setEmailError(result.fieldErrors.email);
       } else {
         push({ title: "Couldn't save profile", description: result.error, variant: "error" });
       }
@@ -296,6 +317,23 @@ export function ProfileForm({
               <Input id="name" aria-invalid={!!errors.name} {...register("name")} />
               <FieldError>{errors.name?.message}</FieldError>
             </div>
+            {accountEmail != null ? (
+              <div>
+                <FieldLabel htmlFor="accountEmail">Login email</FieldLabel>
+                <Input
+                  id="accountEmail"
+                  type="email"
+                  autoComplete="off"
+                  value={email}
+                  aria-invalid={!!emailError}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <FieldError>{emailError ?? undefined}</FieldError>
+                <p className="mt-1.5 text-[12px] text-ink-muted">
+                  What this doctor signs in with. Nothing is emailed out — tell them yourself.
+                </p>
+              </div>
+            ) : null}
             <div>
               <FieldLabel htmlFor="specialty">Primary specialization</FieldLabel>
               <Select id="specialty" aria-invalid={!!errors.specialty} {...register("specialty")}>
@@ -521,8 +559,10 @@ export function ProfileForm({
             everything or only "sticking" for a few pixels. */}
         <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:px-5 lg:shadow-[var(--edge-light),var(--shadow-soft)]">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[12.5px] text-ink-muted">{isDirty ? "Unsaved changes" : "All changes saved"}</p>
-            <Button type="submit" disabled={isPending || !isDirty}>
+            <p className="text-[12.5px] text-ink-muted">
+              {isDirty || emailDirty ? "Unsaved changes" : "All changes saved"}
+            </p>
+            <Button type="submit" disabled={isPending || (!isDirty && !emailDirty)}>
               {isPending ? "Saving…" : "Save changes"}
             </Button>
           </div>

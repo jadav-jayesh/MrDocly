@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
+    "backfill:earnings": "tsx scripts/backfill-earnings.mts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },
@@ -36,6 +37,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^0.469.0",
     "next": "^16.3.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.54.2",

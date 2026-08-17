@@ -15,6 +15,13 @@ const STATUS_STYLES: Record<string, string> = {
   inactive: "bg-danger-soft text-danger ring-1 ring-danger/20",
   admin: "bg-brand-soft text-brand ring-1 ring-brand/20",
   doctor: "bg-surface-sunken text-ink-muted ring-1 ring-border-strong",
+  // Payout ledger and transfers.
+  payable: "bg-brand-soft text-brand ring-1 ring-brand/20",
+  paid: "bg-success-soft text-success ring-1 ring-success/20",
+  void: "bg-surface-sunken text-ink-faint ring-1 ring-border",
+  processing: "bg-warning-soft text-warning ring-1 ring-warning/20",
+  failed: "bg-danger-soft text-danger ring-1 ring-danger/20",
+  unverified: "bg-warning-soft text-warning ring-1 ring-warning/20",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -32,6 +39,12 @@ const STATUS_LABELS: Record<string, string> = {
   inactive: "Inactive",
   admin: "Admin",
   doctor: "Doctor",
+  payable: "Payable",
+  paid: "Paid",
+  void: "Voided",
+  processing: "Processing",
+  failed: "Failed",
+  unverified: "Unverified",
 };
 
 export function StatusBadge({ status }: { status: string }) {
