@@ -26,6 +26,13 @@ export const platformSettingsSchema = z.object({
   // configured rate survives being switched off (see PlatformSettings).
   commissionEnabled: z.boolean(),
   defaultCommissionPercent: commissionPercentSchema,
+  // Days a captured payment waits before it can be paid out. Must cover
+  // PhonePe's own settlement to the platform bank — a shorter hold means
+  // paying doctors out of float.
+  payoutHoldDays: z.coerce.number().int().min(0, "Can't be negative").max(30, "30 days is the practical maximum"),
+  // Entered in rupees, stored in paise — every other money value in the
+  // payout system is paise, and mixing the two units is how ₹500 becomes ₹5.
+  minPayoutRupees: z.coerce.number().int().min(0, "Can't be negative").max(100_000),
 });
 export type PlatformSettingsInput = z.input<typeof platformSettingsSchema>;
 

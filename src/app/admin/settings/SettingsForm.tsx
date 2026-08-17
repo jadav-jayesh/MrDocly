@@ -2,7 +2,7 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, MessageCircle, Percent } from "lucide-react";
+import { Mail, MessageCircle, Percent, Clock, IndianRupee } from "lucide-react";
 import { platformSettingsSchema, type PlatformSettingsInput } from "@/lib/validation/settings";
 import { updatePlatformSettingsAction } from "@/lib/actions/settings";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -138,6 +138,58 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
               {commissionEnabled
                 ? "Applies to future payments only — already-captured payments keep the rate that applied at the time."
                 : "Kept for when commission is switched back on. Payments captured while it's off stay free forever."}
+            </p>
+          </div>
+        </CardContent>
+
+        <div className="border-y border-border px-5 py-4">
+          <h2 className="text-[15px] font-semibold text-ink">Payouts</h2>
+          <p className="mt-0.5 text-[13px] text-ink-muted">
+            How long a patient&apos;s payment waits before a doctor can be paid it, and the smallest transfer worth
+            making.
+          </p>
+        </div>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="payoutHoldDays">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="size-3.5" aria-hidden />
+                Hold period (days)
+              </span>
+            </FieldLabel>
+            <Input
+              id="payoutHoldDays"
+              type="number"
+              min={0}
+              max={30}
+              inputMode="numeric"
+              aria-invalid={!!errors.payoutHoldDays}
+              {...register("payoutHoldDays")}
+            />
+            <FieldError>{errors.payoutHoldDays?.message}</FieldError>
+            <p className="mt-1.5 text-[12px] text-ink-muted">
+              Must cover PhonePe&apos;s own settlement to your bank — a shorter hold means paying doctors out of your
+              own float, before their patients&apos; money has arrived.
+            </p>
+          </div>
+          <div>
+            <FieldLabel htmlFor="minPayoutRupees">
+              <span className="inline-flex items-center gap-1.5">
+                <IndianRupee className="size-3.5" aria-hidden />
+                Minimum payout
+              </span>
+            </FieldLabel>
+            <Input
+              id="minPayoutRupees"
+              type="number"
+              min={0}
+              inputMode="numeric"
+              aria-invalid={!!errors.minPayoutRupees}
+              {...register("minPayoutRupees")}
+            />
+            <FieldError>{errors.minPayoutRupees?.message}</FieldError>
+            <p className="mt-1.5 text-[12px] text-ink-muted">
+              A balance below this rolls into the next run instead of spending a transfer fee on it.
             </p>
           </div>
         </CardContent>

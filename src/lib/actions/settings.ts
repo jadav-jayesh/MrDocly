@@ -20,10 +20,16 @@ export async function updatePlatformSettingsAction(input: unknown): Promise<Acti
     return { success: false, error: "Check the highlighted fields.", fieldErrors };
   }
 
+  // The form takes rupees because that's what an admin thinks in; the column
+  // is paise because every other amount in the payout system is. Converting
+  // at exactly one boundary is what keeps ₹500 from ever being stored as ₹5.
+  const { minPayoutRupees, ...rest } = parsed.data;
+  const data = { ...rest, minPayoutPaise: minPayoutRupees * 100 };
+
   await db.platformSettings.upsert({
     where: { id: "default" },
-    update: parsed.data,
-    create: { id: "default", ...parsed.data },
+    update: data,
+    create: { id: "default", ...data },
   });
 
   await logAudit({
@@ -38,6 +44,8 @@ export async function updatePlatformSettingsAction(input: unknown): Promise<Acti
     metadata: {
       defaultCommissionPercent: parsed.data.defaultCommissionPercent,
       commissionEnabled: parsed.data.commissionEnabled,
+      payoutHoldDays: parsed.data.payoutHoldDays,
+      minPayoutPaise: data.minPayoutPaise,
     },
   });
 

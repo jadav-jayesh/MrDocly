@@ -24,6 +24,8 @@ export default async function SettingsPage() {
             supportWhatsapp: settings.supportWhatsapp,
             commissionEnabled: settings.commissionEnabled,
             defaultCommissionPercent: settings.defaultCommissionPercent,
+            payoutHoldDays: settings.payoutHoldDays,
+            minPayoutRupees: settings.minPayoutPaise / 100,
           }}
         />
       </div>

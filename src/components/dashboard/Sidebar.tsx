@@ -10,6 +10,7 @@ import {
   ListOrdered,
   History,
   UserRound,
+  Wallet,
   CalendarDays,
   ScrollText,
   Star,
@@ -33,6 +34,7 @@ const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard/queue", label: "Current Queue", icon: ListOrdered },
   { href: "/dashboard/consultations", label: "Consultation History", icon: History },
   { href: "/dashboard/reviews", label: "Patient Reviews", icon: Star },
+  { href: "/dashboard/earnings", label: "Earnings", icon: Wallet },
   { href: "/dashboard/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -45,6 +47,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/users", label: "User Management", icon: Users, matchAlso: "/admin/doctors" },
   { href: "/admin/oversight", label: "Oversight", icon: CalendarDays },
+  { href: "/admin/payouts", label: "Payouts", icon: Wallet },
   { href: "/admin/audit-log", label: "Audit Log", icon: ScrollText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
   // Last, and matching the doctor list's own final entry: personal account
