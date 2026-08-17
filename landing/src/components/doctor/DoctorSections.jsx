@@ -416,10 +416,9 @@ function FinalCta() {
                 )}
               </span>
               {/* Two lines' worth of room whether or not a title needs it —
-                  "Works in 37+ languages" is the one that wraps at most
-                  desktop widths, and without a floor its neighbours' bodies
-                  sit a line higher and the row reads as four unrelated
-                  items rather than one set. */}
+                  the longest title wraps at most desktop widths, and without
+                  a floor its neighbours' bodies sit a line higher and the row
+                  reads as four unrelated items rather than one set. */}
               <span className="mt-3 text-[0.75rem] font-bold text-[var(--mr-navy)] lg:flex lg:min-h-[2.6em] lg:items-center">
                 {feature.title}
               </span>

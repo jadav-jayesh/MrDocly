@@ -1,9 +1,19 @@
 import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-export function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
+export function FieldLabel({
+  children,
+  htmlFor,
+  required = false,
+}: {
+  children: React.ReactNode;
+  htmlFor: string;
+  /** Renders the red asterisk, via a ::after pseudo-element so the label's
+   *  text content — and every label-based query — stays untouched. */
+  required?: boolean;
+}) {
   return (
-    <label htmlFor={htmlFor} className="field-label">
+    <label htmlFor={htmlFor} className={cn("field-label", required && "field-label-required")}>
       {children}
     </label>
   );

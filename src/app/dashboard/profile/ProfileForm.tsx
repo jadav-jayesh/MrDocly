@@ -201,7 +201,9 @@ export function ProfileForm({
       (values.about ?? "").length > 0,
       languages.length > 0,
       Object.values(availability).some((d) => d?.enabled && (d.sessions ?? []).length > 0),
-      (values.consultationFee ?? 0) > 0,
+      // `consultationFee` is `string | number` in the form's own shape — a
+      // number input hands back the string it holds until zod parses it.
+      Number(values.consultationFee ?? 0) > 0,
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   })();
@@ -313,13 +315,13 @@ export function ProfileForm({
               </div>
             </div>
             <div>
-              <FieldLabel htmlFor="name">Full name</FieldLabel>
+              <FieldLabel htmlFor="name" required>Full name</FieldLabel>
               <Input id="name" aria-invalid={!!errors.name} {...register("name")} />
               <FieldError>{errors.name?.message}</FieldError>
             </div>
             {accountEmail != null ? (
               <div>
-                <FieldLabel htmlFor="accountEmail">Login email</FieldLabel>
+                <FieldLabel htmlFor="accountEmail" required>Login email</FieldLabel>
                 <Input
                   id="accountEmail"
                   type="email"
@@ -335,7 +337,7 @@ export function ProfileForm({
               </div>
             ) : null}
             <div>
-              <FieldLabel htmlFor="specialty">Primary specialization</FieldLabel>
+              <FieldLabel htmlFor="specialty" required>Primary specialization</FieldLabel>
               <Select id="specialty" aria-invalid={!!errors.specialty} {...register("specialty")}>
                 {SPECIALTY_OPTIONS.map((s) => (
                   <option key={s} value={s}>
@@ -345,12 +347,12 @@ export function ProfileForm({
               </Select>
             </div>
             <div>
-              <FieldLabel htmlFor="qualification">Qualification</FieldLabel>
+              <FieldLabel htmlFor="qualification" required>Qualification</FieldLabel>
               <Input id="qualification" aria-invalid={!!errors.qualification} {...register("qualification")} />
               <FieldError>{errors.qualification?.message}</FieldError>
             </div>
             <div>
-              <FieldLabel htmlFor="registrationNumber">Registration number</FieldLabel>
+              <FieldLabel htmlFor="registrationNumber" required>Registration number</FieldLabel>
               <Input
                 id="registrationNumber"
                 aria-invalid={!!errors.registrationNumber}
@@ -359,7 +361,7 @@ export function ProfileForm({
               <FieldError>{errors.registrationNumber?.message}</FieldError>
             </div>
             <div>
-              <FieldLabel htmlFor="yearsExperience">Years of experience</FieldLabel>
+              <FieldLabel htmlFor="yearsExperience" required>Years of experience</FieldLabel>
               <Input id="yearsExperience" type="number" min={0} {...register("yearsExperience")} />
             </div>
           </CardContent>
@@ -373,7 +375,7 @@ export function ProfileForm({
               <Input id="clinicName" {...register("clinicName")} />
             </div>
             <div>
-              <FieldLabel htmlFor="city">City</FieldLabel>
+              <FieldLabel htmlFor="city" required>City</FieldLabel>
               <Input id="city" aria-invalid={!!errors.city} {...register("city")} />
               <FieldError>{errors.city?.message}</FieldError>
             </div>
@@ -515,7 +517,7 @@ export function ProfileForm({
           <SectionHeader icon={Wallet} plate="icon-plate-warning" title="Commercial Details" />
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div>
-              <FieldLabel htmlFor="consultationFee">Consultation fee (₹)</FieldLabel>
+              <FieldLabel htmlFor="consultationFee" required>Consultation fee (₹)</FieldLabel>
               <Input id="consultationFee" type="number" min={0} {...register("consultationFee")} />
             </div>
           </CardContent>

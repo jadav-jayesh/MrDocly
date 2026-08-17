@@ -113,12 +113,12 @@ export function AddDoctorDialog() {
             <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <FieldLabel htmlFor="doctor-name">Full name</FieldLabel>
+                  <FieldLabel htmlFor="doctor-name" required>Full name</FieldLabel>
                   <Input id="doctor-name" autoComplete="off" {...register("name")} />
                   <FieldError>{errors.name?.message}</FieldError>
                 </div>
                 <div>
-                  <FieldLabel htmlFor="doctor-email">Email</FieldLabel>
+                  <FieldLabel htmlFor="doctor-email" required>Email</FieldLabel>
                   <Input id="doctor-email" type="email" autoComplete="off" {...register("email")} />
                   <FieldError>{errors.email?.message}</FieldError>
                 </div>
@@ -126,7 +126,7 @@ export function AddDoctorDialog() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <FieldLabel htmlFor="doctor-specialty">Specialty</FieldLabel>
+                  <FieldLabel htmlFor="doctor-specialty" required>Specialty</FieldLabel>
                   <Select id="doctor-specialty" defaultValue="" {...register("specialty")}>
                     <option value="" disabled>
                       Choose a specialty
@@ -140,7 +140,7 @@ export function AddDoctorDialog() {
                   <FieldError>{errors.specialty?.message}</FieldError>
                 </div>
                 <div>
-                  <FieldLabel htmlFor="doctor-qualification">Qualification</FieldLabel>
+                  <FieldLabel htmlFor="doctor-qualification" required>Qualification</FieldLabel>
                   <Input id="doctor-qualification" placeholder="MBBS, MD" {...register("qualification")} />
                   <FieldError>{errors.qualification?.message}</FieldError>
                 </div>
@@ -148,12 +148,12 @@ export function AddDoctorDialog() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <FieldLabel htmlFor="doctor-registration">Registration number</FieldLabel>
+                  <FieldLabel htmlFor="doctor-registration" required>Registration number</FieldLabel>
                   <Input id="doctor-registration" {...register("registrationNumber")} />
                   <FieldError>{errors.registrationNumber?.message}</FieldError>
                 </div>
                 <div>
-                  <FieldLabel htmlFor="doctor-city">City</FieldLabel>
+                  <FieldLabel htmlFor="doctor-city" required>City</FieldLabel>
                   <Input id="doctor-city" {...register("city")} />
                   <FieldError>{errors.city?.message}</FieldError>
                 </div>
@@ -161,7 +161,7 @@ export function AddDoctorDialog() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <FieldLabel htmlFor="doctor-experience">Years of experience</FieldLabel>
+                  <FieldLabel htmlFor="doctor-experience" required>Years of experience</FieldLabel>
                   <Input
                     id="doctor-experience"
                     type="number"
@@ -173,7 +173,7 @@ export function AddDoctorDialog() {
                   <FieldError>{errors.yearsExperience?.message}</FieldError>
                 </div>
                 <div>
-                  <FieldLabel htmlFor="doctor-fee">Consultation fee (₹)</FieldLabel>
+                  <FieldLabel htmlFor="doctor-fee" required>Consultation fee (₹)</FieldLabel>
                   <Input
                     id="doctor-fee"
                     type="number"

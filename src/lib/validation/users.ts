@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
+import { requiredInt } from "@/lib/validation/fields";
 
 /**
  * Shared between the client forms (react-hook-form's zodResolver) and the
@@ -39,8 +40,8 @@ export const addDoctorSchema = z.object({
   qualification: z.string().trim().min(2, "Enter a qualification"),
   registrationNumber: z.string().trim().min(3, "Enter a registration number"),
   city: z.string().trim().min(2, "Enter a city"),
-  yearsExperience: z.coerce.number().int().min(0).max(70),
-  consultationFee: z.coerce.number().int().min(0).max(1_000_000),
+  yearsExperience: requiredInt({ max: 70, message: "Enter their years of experience" }),
+  consultationFee: requiredInt({ max: 1_000_000, message: "Enter their consultation fee" }),
 });
 export type AddDoctorInput = z.input<typeof addDoctorSchema>;
 

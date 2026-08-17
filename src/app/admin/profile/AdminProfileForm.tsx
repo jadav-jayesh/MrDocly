@@ -42,12 +42,12 @@ export function AdminProfileForm({ defaultValues }: { defaultValues: AdminProfil
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <FieldLabel htmlFor="admin-name">Full name</FieldLabel>
+        <FieldLabel htmlFor="admin-name" required>Full name</FieldLabel>
         <Input id="admin-name" autoComplete="name" {...register("name")} />
         <FieldError>{errors.name?.message}</FieldError>
       </div>
       <div>
-        <FieldLabel htmlFor="admin-email">Email</FieldLabel>
+        <FieldLabel htmlFor="admin-email" required>Email</FieldLabel>
         <Input id="admin-email" type="email" autoComplete="email" {...register("email")} />
         <FieldError>{errors.email?.message}</FieldError>
         <p className="mt-1.5 text-[12.5px] text-ink-muted">
