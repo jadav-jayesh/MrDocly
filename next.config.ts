@@ -22,8 +22,61 @@ const securityHeaders = [
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];
 
+/**
+ * In production, Nginx puts two apps behind one origin: the landing page
+ * (`landing/`, a static Vite build) at `/`, and this Next app on everything
+ * else — see deploy/nginx-mrdocly.conf.
+ *
+ * Locally there is no Nginx, so `localhost:3000/` hit this app's own root
+ * route and redirected to /login, and the landing was only reachable on its
+ * own port. That mismatch is a trap: the thing you test is not the thing you
+ * ship, and "the landing page doesn't open" is the entirely reasonable
+ * conclusion.
+ *
+ * These dev-only rewrites reproduce the Nginx split. `beforeFiles` runs ahead
+ * of this app's filesystem routes, so `/` reaches the landing instead of
+ * `src/app/page.tsx`; every real app route (/login, /admin, /api, …) is
+ * untouched and still served by Next.
+ *
+ * Requires the landing dev server to be running (`cd landing && npm run dev`).
+ * Without it these paths fail to connect rather than falling back — a silent
+ * fallback to the login redirect is what caused the confusion in the first
+ * place. Override the target with LANDING_DEV_URL if you run it elsewhere.
+ */
+const LANDING_DEV_URL = process.env.LANDING_DEV_URL ?? "http://localhost:5173";
+
+const landingRewrites = [
+  { source: "/", destination: `${LANDING_DEV_URL}/` },
+  // Every client route the landing's router owns (see landing/src/App.jsx).
+  // Listed explicitly rather than proxying everything unmatched: a catch-all
+  // would swallow this app's own 404s and hand a mistyped /adminn to the
+  // landing. Missing one shows up only on reload or a direct link — the
+  // in-app click is client-side and works either way — so add new landing
+  // routes here when they appear.
+  { source: "/doctor", destination: `${LANDING_DEV_URL}/doctor` },
+  // The landing calls /api/doctors for its live doctor list; Nginx rewrites
+  // that onto this app's public read surface. Same mapping here, or the list
+  // is empty locally and full in production.
+  { source: "/api/doctors", destination: "/api/public/doctors" },
+  // Vite's own dev plumbing: bundled modules, HMR client, dependency
+  // pre-bundle cache, and the landing's static art.
+  { source: "/assets/:path*", destination: `${LANDING_DEV_URL}/assets/:path*` },
+  { source: "/images/:path*", destination: `${LANDING_DEV_URL}/images/:path*` },
+  { source: "/src/:path*", destination: `${LANDING_DEV_URL}/src/:path*` },
+  { source: "/@vite/:path*", destination: `${LANDING_DEV_URL}/@vite/:path*` },
+  { source: "/@react-refresh", destination: `${LANDING_DEV_URL}/@react-refresh` },
+  { source: "/@fs/:path*", destination: `${LANDING_DEV_URL}/@fs/:path*` },
+  { source: "/node_modules/:path*", destination: `${LANDING_DEV_URL}/node_modules/:path*` },
+  { source: "/favicon.svg", destination: `${LANDING_DEV_URL}/favicon.svg` },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async rewrites() {
+    // Production serves the landing from Nginx, not from this process.
+    if (process.env.NODE_ENV !== "development") return [];
+    return { beforeFiles: landingRewrites, afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       {
