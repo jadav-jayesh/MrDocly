@@ -511,6 +511,19 @@ model PlatformSettings {
   supportEmail     String   @default("support@mrdocly.test")
   supportWhatsapp  String   @default("+910000000000")
 
+  /// The WhatsApp business number patients message to book — the one behind
+  /// WHATSAPP_PHONE_NUMBER_ID. Stored separately because that env var is a
+  /// Meta-internal ID, not a dialable number, and a wa.me link needs the
+  /// number itself. Distinct from supportWhatsapp, which is the admin line a
+  /// locked-out doctor calls; sending patients there would put booking
+  /// traffic in the support inbox.
+  /// Empty until an admin sets it. Deliberately NOT a placeholder number like
+  /// supportWhatsapp's: doctors' QR codes encode this, and a placeholder that
+  /// parses as a valid number would be printed onto posters pointing at a
+  /// number nobody answers. Empty is the only value that can't be mistaken
+  /// for configured.
+  bookingWhatsapp  String   @default("")
+
   /// Platform commission (percent of the consultation fee) charged to any
   /// doctor who has no explicit override of their own. See
   /// `Doctor.commissionPercent` and src/lib/commission.ts.

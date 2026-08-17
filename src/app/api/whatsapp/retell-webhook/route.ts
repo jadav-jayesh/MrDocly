@@ -9,6 +9,7 @@ import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
 import { releasePaymentForReplacement } from "@/lib/payment-carryover";
 import { moveConsultationCredit } from "@/lib/data/earnings";
+import { parseDoctorTag } from "@/lib/whatsapp-link";
 import { handleReviewRatingTap, findPendingReview, completePendingReview } from "@/lib/review-request";
 
 /**
@@ -255,11 +256,32 @@ async function claimMessage(id: string): Promise<boolean> {
   }
 }
 
+/**
+ * The doctor a booking QR names, if this message came from scanning one.
+ *
+ * The tag arrives in text the patient can see and edit, so anyone can type
+ * `[ref:anything]` — an id only counts once it resolves to a doctor who is
+ * actually verified. An unverified or rejected doctor's old QR must not keep
+ * taking bookings.
+ */
+async function resolvePresetDoctor(text: string) {
+  const doctorId = parseDoctorTag(text);
+  if (!doctorId) return null;
+  const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
+  if (!doctor || doctor.verificationStatus !== "verified") return null;
+  return doctor;
+}
+
 async function handleIncomingText(patientPhone: string, text: string) {
+  // Scanning a doctor's QR is an explicit "book with this doctor", so it takes
+  // the same priority a greeting does: ahead of finishing a stray review, and
+  // starting from a clean session rather than resuming a half-finished one.
+  const presetDoctor = await resolvePresetDoctor(text);
+
   // A deliberate "start over" still takes priority over completing a stray
   // review — check that first, then only treat this message as a review
   // comment if one is genuinely still awaited for this phone.
-  if (!isFreshStartTrigger(text) && (await findPendingReview(patientPhone))) {
+  if (!presetDoctor && !isFreshStartTrigger(text) && (await findPendingReview(patientPhone))) {
     try {
       const result = await completePendingReview(patientPhone, text);
       if (result) {
@@ -274,11 +296,16 @@ async function handleIncomingText(patientPhone: string, text: string) {
     return;
   }
 
-  if (isFreshStartTrigger(text)) {
+  if (presetDoctor || isFreshStartTrigger(text)) {
     await db.retellWhatsAppSession.delete({ where: { patientPhone } }).catch(() => {});
     try {
       await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
-        bodyText: "Welcome to MrDocly! 👋 Tap below to get started.",
+        bodyText: presetDoctor
+          ? `Welcome to MrDocly! 👋 Let's get you booked with ${normalizeDoctorName(presetDoctor.user.name)}.`
+          : "Welcome to MrDocly! 👋 Tap below to get started.",
+        // Only sent when there IS one: the Flow's LANGUAGE_SELECT screen gets
+        // its usual bare payload otherwise, exactly as before.
+        ...(presetDoctor ? { data: { preset_doctor_id: presetDoctor.id } } : {}),
       });
     } catch (err) {
       console.error("Failed to send WhatsApp Flow on fresh start:", err);

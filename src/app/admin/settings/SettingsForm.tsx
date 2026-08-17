@@ -2,7 +2,7 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, MessageCircle, Percent, Clock, IndianRupee } from "lucide-react";
+import { Mail, MessageCircle, QrCode, Percent, Clock, IndianRupee } from "lucide-react";
 import { platformSettingsSchema, type PlatformSettingsInput } from "@/lib/validation/settings";
 import { updatePlatformSettingsAction } from "@/lib/actions/settings";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -73,6 +73,26 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
               {...register("supportWhatsapp")}
             />
             <FieldError>{errors.supportWhatsapp?.message}</FieldError>
+          </div>
+          <div className="sm:col-span-2">
+            <FieldLabel htmlFor="bookingWhatsapp">
+              <span className="inline-flex items-center gap-1.5">
+                <QrCode className="size-3.5" aria-hidden />
+                Patient booking WhatsApp number
+              </span>
+            </FieldLabel>
+            <Input
+              id="bookingWhatsapp"
+              type="tel"
+              placeholder="+91 98765 43210"
+              aria-invalid={!!errors.bookingWhatsapp}
+              {...register("bookingWhatsapp")}
+            />
+            <FieldError>{errors.bookingWhatsapp?.message}</FieldError>
+            <p className="mt-1.5 text-[12.5px] text-ink-muted">
+              The number behind your WhatsApp Business account — what patients message to book. Every
+              doctor&apos;s booking QR code encodes this, so getting it wrong means reprinting them.
+            </p>
           </div>
         </CardContent>
 

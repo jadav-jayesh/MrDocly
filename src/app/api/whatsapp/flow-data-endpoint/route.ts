@@ -373,7 +373,14 @@ async function handleAction(flowRequest: ReturnType<typeof decryptFlowRequest>["
 
     const presetDoctorId = typeof data.preset_doctor_id === "string" ? data.preset_doctor_id : "";
     if (presetDoctorId) {
-      const presetDoctor = await db.doctor.findUnique({ where: { id: presetDoctorId }, include: { user: true } });
+      // Verified-only, same as findAvailableDoctors: preset_doctor_id
+      // originates from patient-editable text (a booking QR's `[ref:]` tag),
+      // so it is not trusted to name a bookable doctor just because it
+      // resolves to a row.
+      const presetDoctor = await db.doctor.findFirst({
+        where: { id: presetDoctorId, verificationStatus: "verified" },
+        include: { user: true },
+      });
       if (presetDoctor) {
         const presetSlots = await getUpcomingSlots(presetDoctor.id, { limit: 1 });
         if (presetSlots.length > 0) {

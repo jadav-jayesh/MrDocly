@@ -22,6 +22,15 @@ export const platformSettingsSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+  // The number patients message to book — the one behind
+  // WHATSAPP_PHONE_NUMBER_ID. Separate from supportWhatsapp above: that one is
+  // the admin line a locked-out doctor calls, and pointing patients at it would
+  // put booking traffic in the support inbox. Doctors' booking QR codes encode
+  // this, so a wrong value here is printed onto paper.
+  bookingWhatsapp: z
+    .string()
+    .trim()
+    .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
   // Master switch. Kept alongside the rate rather than folded into it so the
   // configured rate survives being switched off (see PlatformSettings).
   commissionEnabled: z.boolean(),
