@@ -67,7 +67,7 @@ export default async function LoginPage() {
           aria-hidden
           className="pointer-events-none absolute inset-0 z-0"
           style={{
-            backgroundImage: "url(/brand/login-bg.svg)",
+            backgroundImage: "url(/brand/login-bg.svg?v=1)",
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}

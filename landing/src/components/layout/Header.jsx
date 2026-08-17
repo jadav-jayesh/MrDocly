@@ -4,8 +4,29 @@ import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo.jsx";
 import { WhatsAppGlyph } from "./WhatsAppGlyph.jsx";
 import { nav } from "@/data/content.js";
-import { APP_URL, whatsappLink } from "@/lib/config.js";
+import { APP_URL, API_URL, whatsappLink } from "@/lib/config.js";
 import { cn } from "@/lib/cn.js";
+
+/**
+ * Same-origin probe of the app's session (GET /api/auth/status). Returns the
+ * dashboard path when a session exists so the header can offer "Go to
+ * Dashboard" instead of "Doctor Login". Never throws — a logged-out visitor
+ * (or any hiccup) just falls back to the login CTA.
+ */
+function useAuthStatus() {
+  const [auth, setAuth] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_URL}/api/auth/status`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : { loggedIn: false }))
+      .then((d) => alive && setAuth(d))
+      .catch(() => alive && setAuth({ loggedIn: false }));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return auth;
+}
 
 /**
  * Header.
@@ -19,6 +40,10 @@ import { cn } from "@/lib/cn.js";
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const auth = useAuthStatus();
+  const loggedIn = auth?.loggedIn;
+  const primaryHref = loggedIn ? `${APP_URL}${auth.path}` : `${APP_URL}/login`;
+  const primaryLabel = loggedIn ? "Go to Dashboard" : "Doctor Login";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -74,10 +99,10 @@ export function Header() {
             Book on WhatsApp
           </a>
           <a
-            href={`${APP_URL}/login`}
+            href={primaryHref}
             className="btn btn-secondary hidden h-11 rounded-full px-5 text-sm sm:inline-flex"
           >
-            Doctor Login
+            {primaryLabel}
           </a>
           <button
             type="button"
@@ -117,11 +142,11 @@ export function Header() {
               Book on WhatsApp
             </a>
             <a
-              href={`${APP_URL}/login`}
+              href={primaryHref}
               onClick={() => setOpen(false)}
               className="btn btn-secondary mt-2 w-full rounded-full"
             >
-              Doctor Login
+              {primaryLabel}
             </a>
           </nav>
         </div>
