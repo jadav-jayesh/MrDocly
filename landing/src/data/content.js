@@ -28,7 +28,7 @@ export const hero = {
   headingLine1: "A Smarter Way to",
   headingLine2: "Book Your Doctor",
   headingAccent: "on WhatsApp.",
-  lede: "Patients simply message MrDocly on WhatsApp. Our assistant understands what they need, finds the right doctor, checks availability, and handles the booking — no app, no forms, no account.",
+  lede: "Patients simply message MrDocly on WhatsApp. Our AI agent assistant understands what they need, finds the right doctor, checks availability, and handles the booking — no app, no forms, no account.",
   primaryCta: {
     label: "Book on WhatsApp",
     message: "Hi MrDocly, I'd like to book an appointment.",

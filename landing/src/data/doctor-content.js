@@ -376,7 +376,11 @@ export const doctorFinalCta = {
   secondaryCta: { label: "Book a demo", href: "#contact" },
   features: [
     { icon: "whatsapp", title: "Free to start", body: "No hidden charges" },
-    { icon: "globe", title: "Works in 37+ languages", body: "Talk to patients in their own language" },
+    // Three, not "37+": the Flow offers exactly English, हिंदी and ગુજરાતી
+    // (see chat-script.js and the languages block in content.js). Naming them
+    // is also stronger than a number — a Gujarati-speaking doctor's patients
+    // are the claim, not a count.
+    { icon: "globe", title: "Works in 3 languages", body: "Hindi, Gujarati and English" },
     { icon: "clock", title: "Setup in 2 minutes", body: "Get up and running instantly" },
     { icon: "headset", title: "Dedicated support", body: "We’re here whenever you need us" },
   ],
