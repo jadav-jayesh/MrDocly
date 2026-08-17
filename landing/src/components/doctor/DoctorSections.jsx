@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ArrowRight, Globe, Headset, Play, Timer } from "lucide-react";
 import {
   doctorDashboard,
@@ -442,15 +443,21 @@ export function DoctorFooter() {
         <DoctorLogo textClassName="text-[1.0625rem]" />
 
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
-          {doctorFooter.links.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              className="text-[0.8125rem] text-[var(--mr-slate)] transition-colors duration-200 hover:text-[var(--mr-green-ink)]"
-            >
-              {link.label}
-            </a>
-          ))}
+          {/* `to` is an in-app route (the legal pages) and must not reload
+              the SPA; `href` stays for anything genuinely external. */}
+          {doctorFooter.links.map((link) => {
+            const className =
+              "text-[0.8125rem] text-[var(--mr-slate)] transition-colors duration-200 hover:text-[var(--mr-green-ink)]";
+            return link.to ? (
+              <Link key={link.label} to={link.to} className={className}>
+                {link.label}
+              </Link>
+            ) : (
+              <a key={link.label} href={link.href} className={className}>
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
 
         <p className="text-[0.8125rem] text-[var(--mr-slate)]">

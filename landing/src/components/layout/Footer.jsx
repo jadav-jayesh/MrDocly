@@ -1,4 +1,5 @@
 import { Heart } from "lucide-react";
+import { Link } from "react-router-dom";
 import { footer } from "@/data/content.js";
 
 /**
@@ -15,19 +16,33 @@ export function Footer() {
         <p>{footer.copyright}</p>
 
         <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
-          {footer.links.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              className="underline-offset-4 transition-colors duration-200 hover:text-brand hover:underline"
-            >
-              {link.label}
-            </a>
-          ))}
+          {/* `to` is an in-app route and must not reload the SPA; `href`
+              stays available for anything genuinely external. */}
+          {footer.links.map((link) =>
+            link.to ? (
+              <Link
+                key={link.label}
+                to={link.to}
+                className="underline-offset-4 transition-colors duration-200 hover:text-brand hover:underline"
+              >
+                {link.label}
+              </Link>
+            ) : (
+              <a
+                key={link.label}
+                href={link.href}
+                className="underline-offset-4 transition-colors duration-200 hover:text-brand hover:underline"
+              >
+                {link.label}
+              </a>
+            ),
+          )}
+          {/* Same tab, deliberately. This goes to the doctor panel on the
+              same domain — the header's identical "Doctor Login" already
+              behaves this way, and a new tab is for leaving the site (the
+              WhatsApp links), not for walking into the product. */}
           <a
             href={footer.doctorLogin.href}
-            target="_blank"
-            rel="noopener noreferrer"
             className="underline-offset-4 transition-colors duration-200 hover:text-brand hover:underline"
           >
             {footer.doctorLogin.label}

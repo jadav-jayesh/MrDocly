@@ -495,9 +495,11 @@ export const finalCta = {
 export const footer = {
   copyright: "© MrDocly",
   links: [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" },
-    { label: "Data Security", href: "#" },
+    // Routes, not "#": these were dead anchors. "Data Security" is gone —
+    // there is no such document, and a link promising one that never arrives
+    // is worse than not offering it.
+    { label: "Privacy Policy", to: "/privacy" },
+    { label: "Terms of Service", to: "/terms" },
   ],
   madeWith: { before: "Made with", after: "for better healthcare" },
   doctorLogin: { label: "Doctor login", href: `${APP_URL}/login` },

@@ -388,8 +388,8 @@ export const doctorFinalCta = {
 
 export const doctorFooter = {
   links: [
-    { label: "Privacy Policy", href: "#privacy" },
-    { label: "Terms of Service", href: "#terms" },
+    { label: "Privacy Policy", to: "/privacy" },
+    { label: "Terms of Service", to: "/terms" },
     { label: "Support", href: "#support" },
     { label: "Contact Us", href: "#contact" },
   ],
