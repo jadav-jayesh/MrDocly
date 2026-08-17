@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireDoctor } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
+import { initiateRefundIfPaid } from "@/lib/refunds";
 import { getClientIp } from "@/lib/request-info";
 import type { ActionResult } from "@/lib/actions/types";
 
@@ -61,6 +62,18 @@ export async function cancelAppointmentAction(appointmentId: string): Promise<Ac
   if (!appointment) return { success: false, error: "Appointment not found." };
 
   await db.appointment.update({ where: { id: appointmentId }, data: { status: "cancelled" } });
+
+  // The patient paid for a visit that is no longer happening — give the money
+  // back. `initiateRefundIfPaid` self-skips unless paymentStatus is "paid"
+  // with no refund already in flight, and never throws: PhonePe failing must
+  // not undo a cancellation the doctor already made. Until now this ran only
+  // on the WhatsApp reschedule path, so a doctor-side cancellation quietly
+  // left the platform holding the fee.
+  const withDoctor = await db.appointment.findUnique({
+    where: { id: appointmentId },
+    include: { doctor: { include: { user: true } } },
+  });
+  if (withDoctor) await initiateRefundIfPaid(withDoctor);
 
   await logAudit({
     actorUserId: user.id,

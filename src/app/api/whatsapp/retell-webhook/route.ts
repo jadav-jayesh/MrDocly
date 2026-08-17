@@ -7,7 +7,7 @@ import { guessGenderFromName } from "@/lib/gender-from-name";
 import { findSessionForScheduledAt } from "@/lib/slots";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
-import { initiateRefundIfPaid } from "@/lib/refunds";
+import { releasePaymentForReplacement } from "@/lib/payment-carryover";
 import { handleReviewRatingTap, findPendingReview, completePendingReview } from "@/lib/review-request";
 
 /**
@@ -412,20 +412,16 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
   // was for seeing this doctor, not for that specific Flow session. Never
   // refund a carried-forward payment; only refund if it was NEVER actually
   // paid (payment_pending held that never completed).
-  const alreadyPaidAmountPaise = existingActive?.paymentStatus === "paid" ? existingActive.paymentAmountPaise : null;
-  if (existingActive) {
-    if (alreadyPaidAmountPaise == null) {
-      const full = await db.appointment.findUnique({ where: { id: existingActive.id }, include: { doctor: { include: { user: true } } } });
-      if (full) await initiateRefundIfPaid(full);
-    }
-    await db.appointment.update({ where: { id: existingActive.id }, data: { status: "cancelled" } });
-  }
+  // Cancels the row being replaced and hands back whatever payment moves to
+  // the replacement — see src/lib/payment-carryover.ts for why it's a move
+  // rather than a copy.
+  const carried = existingActive ? await releasePaymentForReplacement(existingActive) : null;
 
   // A doctor with a real fee (and PhonePe actually configured) gets a
   // hold-until-paid booking instead of an instant one. Skipped when
   // carrying forward an already-paid amount from above — never charge the
   // patient twice.
-  const needsPayment = alreadyPaidAmountPaise == null && doctor.consultationFee > 0 && isPhonePeConfigured();
+  const needsPayment = carried == null && doctor.consultationFee > 0 && isPhonePeConfigured();
   const holdExpiresAt = needsPayment ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000) : null;
 
   const session = await findSessionForScheduledAt(doctor.id, scheduledFor);
@@ -466,17 +462,22 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
           status: needsPayment ? "payment_pending" : "confirmed",
           ...(needsPayment
             ? { paymentStatus: "pending", paymentHoldExpiresAt: holdExpiresAt }
-            : alreadyPaidAmountPaise != null
+            : carried
               ? {
                   paymentStatus: "paid",
-                  paymentAmountPaise: alreadyPaidAmountPaise,
+                  paymentAmountPaise: carried.amountPaise,
                   paymentCompletedAt: new Date(),
+                  // Carried across with the payment — without it this row is
+                  // "paid" with no PhonePe order behind it, and a later
+                  // cancellation can't refund the patient at all
+                  // (initiateRefundIfPaid bails on a null order id).
+                  phonepeOrderId: carried.orderId,
                   // Carry the original payment's commission snapshot across
                   // with the payment itself — this is the same money, just
                   // moved to the replacement row, so it must not be re-rated
                   // at today's rate (nor left null and vanish from earnings).
-                  commissionPercent: existingActive?.commissionPercent ?? null,
-                  commissionAmountPaise: existingActive?.commissionAmountPaise ?? null,
+                  commissionPercent: carried.commissionPercent,
+                  commissionAmountPaise: carried.commissionAmountPaise,
                 }
               : {}),
         },
