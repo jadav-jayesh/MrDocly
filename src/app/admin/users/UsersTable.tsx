@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { UserX, UserCheck, Eye, Users } from "lucide-react";
 import Link from "next/link";
 import type { User, Doctor } from "@prisma/client";
-import { USER_FILTERS } from "@/lib/constants/users";
+import { USER_FILTERS, type UserTab } from "@/lib/constants/users";
 import { setUserActiveAction } from "@/lib/actions/users";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
@@ -21,10 +21,14 @@ type UserRow = User & { doctor: Pick<Doctor, "id" | "specialty" | "verificationS
 export function UsersTable({
   users,
   currentUserId,
+  tab,
+  filter,
   q,
 }: {
   users: UserRow[];
   currentUserId: string;
+  tab: UserTab;
+  filter: string;
   q: string;
 }) {
   const router = useRouter();
@@ -32,11 +36,14 @@ export function UsersTable({
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
 
-  const filter = searchParams.get("filter") ?? "all";
+  const isDoctorTab = tab === "doctor";
 
   const onFilterChange = (value: string) => {
     const params = new URLSearchParams(searchParams);
     params.set("filter", value);
+    // A filter change is a new result set — page 2 of the old one means
+    // nothing here.
+    params.delete("page");
     router.push(`/admin/users?${params.toString()}`);
   };
 
@@ -52,6 +59,7 @@ export function UsersTable({
     });
   };
 
+  // No Role column: the tab already says which population this is.
   const columns: TableColumn<UserRow>[] = [
     {
       key: "user",
@@ -66,23 +74,22 @@ export function UsersTable({
         </>
       ),
     },
-    {
-      key: "role",
-      header: "Role",
-      render: (user) => <StatusBadge status={user.role} />,
-    },
-    {
-      key: "specialty",
-      header: "Specialty",
-      hideBelow: "md",
-      cellClassName: "text-ink-soft",
-      render: (user) => user.doctor?.specialty ?? "—",
-    },
-    {
-      key: "verification",
-      header: "Verification",
-      render: (user) => (user.doctor ? <StatusBadge status={user.doctor.verificationStatus} /> : "—"),
-    },
+    ...(isDoctorTab
+      ? ([
+          {
+            key: "specialty",
+            header: "Specialty",
+            hideBelow: "md",
+            cellClassName: "text-ink-soft",
+            render: (user) => user.doctor?.specialty ?? "—",
+          },
+          {
+            key: "verification",
+            header: "Verification",
+            render: (user) => (user.doctor ? <StatusBadge status={user.doctor.verificationStatus} /> : "—"),
+          },
+        ] satisfies TableColumn<UserRow>[])
+      : []),
     {
       key: "account",
       header: "Account",
@@ -135,38 +142,45 @@ export function UsersTable({
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-        <p className="text-[13.5px] text-ink-muted">{users.length} user(s)</p>
+        <p className="text-[13.5px] text-ink-muted">
+          {users.length} {isDoctorTab ? "doctor(s)" : "admin(s)"}
+        </p>
         <div className="flex flex-wrap items-center gap-2.5">
           <form method="get" action="/admin/users">
+            <input type="hidden" name="role" value={tab} />
             <input type="hidden" name="filter" value={filter} />
             <Input
               type="search"
               name="q"
               defaultValue={q}
               placeholder="Search by name or email…"
-              aria-label="Search users"
+              aria-label={isDoctorTab ? "Search doctors" : "Search admins"}
               className="w-auto"
             />
           </form>
-          <Select
-            value={filter}
-            onChange={(e) => onFilterChange(e.target.value)}
-            className="w-auto"
-            aria-label="Filter users"
-          >
-            {USER_FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </Select>
+          {/* Verification is a doctor-only idea — the select doesn't follow to
+              the admins tab. */}
+          {isDoctorTab ? (
+            <Select
+              value={filter}
+              onChange={(e) => onFilterChange(e.target.value)}
+              className="w-auto"
+              aria-label="Filter doctors by verification"
+            >
+              {USER_FILTERS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </Select>
+          ) : null}
         </div>
       </div>
       <Table
         columns={columns}
         rows={users}
         rowKey={(u) => u.id}
-        emptyMessage="No users match this filter."
+        emptyMessage={isDoctorTab ? "No doctors match this filter." : "No admins match this search."}
         emptyIcon={Users}
         bare
       />
