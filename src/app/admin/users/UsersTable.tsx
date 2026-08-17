@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { DoctorActions } from "@/components/admin/DoctorActions";
 import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Field";
 import { Table, type TableColumn } from "@/components/ui/Table";
 
@@ -99,40 +100,77 @@ export function UsersTable({
       key: "actions",
       header: "Actions",
       align: "right",
+      // Icon-only, ghost by default. A filled red Deactivate on every single
+      // row made destruction the loudest thing on the page, on rows where
+      // nothing was wrong; the colour now lives on hover, and the one real
+      // decision (verify/reject a pending application) is the only thing that
+      // still arrives as a labelled button.
       render: (user) => {
         const isSelf = user.id === currentUserId;
         return (
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-end gap-1">
             {user.doctor?.verificationStatus === "pending" ? (
               <DoctorActions doctorId={user.doctor.id} doctorName={user.name} />
             ) : null}
             {user.doctor ? (
-              <Button asChild size="sm" variant="ghost">
-                <Link href={`/admin/doctors/${user.doctor.id}`} aria-label="View doctor details">
-                  <Eye className="size-3.5" aria-hidden />
+              <Button asChild size="sm" variant="ghost" className="size-9 px-0">
+                <Link
+                  href={`/admin/doctors/${user.doctor.id}`}
+                  aria-label="View doctor details"
+                  title="View doctor details"
+                >
+                  <Eye className="size-4" aria-hidden />
                 </Link>
               </Button>
             ) : null}
             {!isSelf ? <ResetPasswordDialog userId={user.id} userName={user.name} /> : null}
-            <Button
-              size="sm"
-              variant={user.active ? "danger" : "secondary"}
-              disabled={isPending || isSelf}
-              onClick={() => onToggle(user)}
-              title={isSelf ? "You can't deactivate your own account" : undefined}
-            >
-              {user.active ? (
-                <>
-                  <UserX className="size-3.5" aria-hidden />
-                  Deactivate
-                </>
-              ) : (
-                <>
-                  <UserCheck className="size-3.5" aria-hidden />
-                  Activate
-                </>
-              )}
-            </Button>
+            {isSelf ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="size-9 px-0"
+                disabled
+                aria-label="Deactivate account"
+                title="You can't deactivate your own account"
+              >
+                <UserX className="size-4" aria-hidden />
+              </Button>
+            ) : user.active ? (
+              // Confirmed, not one click: deactivating signs the account out
+              // everywhere the moment it lands, and an icon has no label to
+              // slow the hand down on the way there.
+              <ConfirmDialog
+                trigger={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="size-9 px-0 text-ink-muted hover:bg-danger-soft hover:text-danger"
+                    disabled={isPending}
+                    aria-label={`Deactivate ${user.name}`}
+                    title="Deactivate"
+                  >
+                    <UserX className="size-4" aria-hidden />
+                  </Button>
+                }
+                title={`Deactivate ${user.name}?`}
+                description="Every session they currently hold ends immediately, and they won't be able to sign in until reactivated."
+                confirmLabel="Deactivate"
+                confirmVariant="danger"
+                onConfirm={() => onToggle(user)}
+              />
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="size-9 px-0"
+                disabled={isPending}
+                onClick={() => onToggle(user)}
+                aria-label={`Reactivate ${user.name}`}
+                title="Reactivate"
+              >
+                <UserCheck className="size-4" aria-hidden />
+              </Button>
+            )}
           </div>
         );
       },
