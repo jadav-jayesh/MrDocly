@@ -22,6 +22,11 @@ export function StatusFilterSelect({
   const onChange = (next: string) => {
     const params = new URLSearchParams(searchParams);
     params.set(paramName, next);
+    // A filter change is a new result set, so page 4 of the OLD one addresses
+    // nothing. Without this, filtering from page 4 lands on page 4 of the
+    // filtered results — usually empty, which reads as "it only filtered the
+    // page I was on" rather than "I'm past the end".
+    params.delete("page");
     router.push(`${pathname}?${params.toString()}`);
   };
 
