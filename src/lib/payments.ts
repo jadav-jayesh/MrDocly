@@ -54,6 +54,9 @@ export async function applyPhonePeResult(appointment: PendingAppointment, result
     const { percent } = resolveCommission(
       appointment.doctor.commissionPercent,
       settings?.defaultCommissionPercent ?? DEFAULT_COMMISSION_PERCENT,
+      // Master switch off = launch-phase free mode; the snapshot below is then
+      // a real, permanent 0% for this payment, not a missing value.
+      settings?.commissionEnabled ?? true,
     );
     const amountPaise = appointment.paymentAmountPaise ?? 0;
 

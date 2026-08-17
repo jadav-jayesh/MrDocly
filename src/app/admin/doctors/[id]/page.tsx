@@ -115,6 +115,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
           doctorId={doctor.id}
           commissionPercent={doctor.commissionPercent}
           defaultCommissionPercent={settings.defaultCommissionPercent}
+          commissionEnabled={settings.commissionEnabled}
         />
 
         <Card>

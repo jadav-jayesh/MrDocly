@@ -18,6 +18,20 @@ describe("resolveCommission", () => {
     expect(resolveCommission(0, 10)).toEqual({ percent: 0, source: "override" });
   });
 
+  it("charges nothing at all while the platform switch is off", () => {
+    // Launch-phase "free for doctors" mode. Beats setting the default to 0
+    // because it also cancels per-doctor overrides — the bug this guards is a
+    // doctor on a negotiated 12% still being billed after commission was
+    // globally turned off.
+    expect(resolveCommission(null, 10, false)).toEqual({ percent: 0, source: "disabled" });
+    expect(resolveCommission(12, 10, false)).toEqual({ percent: 0, source: "disabled" });
+  });
+
+  it("restores the configured rates when the switch goes back on", () => {
+    expect(resolveCommission(12, 10, true)).toEqual({ percent: 12, source: "override" });
+    expect(resolveCommission(null, 10, true)).toEqual({ percent: 10, source: "default" });
+  });
+
   it("covers the brief's worked example", () => {
     const globalDefault = 10;
     expect(resolveCommission(8, globalDefault).percent).toBe(8); // Doctor A, override

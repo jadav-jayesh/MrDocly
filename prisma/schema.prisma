@@ -397,5 +397,14 @@ model PlatformSettings {
   /// `Doctor.commissionPercent` and src/lib/commission.ts.
   defaultCommissionPercent Float @default(10)
 
+  /// Master switch for the whole commission engine. False means the platform
+  /// takes nothing from anyone — the launch-phase "free for doctors" mode —
+  /// and it OVERRIDES per-doctor rates too, so turning it off can't leave a
+  /// doctor with a negotiated override still being billed. Deliberately a
+  /// separate flag rather than "set the default to 0": the configured rates
+  /// survive untouched, so switching commission back on is one click instead
+  /// of re-entering every rate from memory.
+  commissionEnabled Boolean @default(true)
+
   updatedAt        DateTime @updatedAt
 }

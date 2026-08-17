@@ -22,6 +22,9 @@ export const platformSettingsSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number, with country code"),
+  // Master switch. Kept alongside the rate rather than folded into it so the
+  // configured rate survives being switched off (see PlatformSettings).
+  commissionEnabled: z.boolean(),
   defaultCommissionPercent: commissionPercentSchema,
 });
 export type PlatformSettingsInput = z.input<typeof platformSettingsSchema>;

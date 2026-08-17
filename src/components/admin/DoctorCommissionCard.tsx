@@ -19,10 +19,13 @@ export function DoctorCommissionCard({
   doctorId,
   commissionPercent,
   defaultCommissionPercent,
+  commissionEnabled,
 }: {
   doctorId: string;
   commissionPercent: number | null;
   defaultCommissionPercent: number;
+  /** Platform master switch. Off = this doctor is billed nothing whatever the rate below says. */
+  commissionEnabled: boolean;
 }) {
   const [value, setValue] = useState(commissionPercent == null ? "" : String(commissionPercent));
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,7 @@ export function DoctorCommissionCard({
   const preview = resolveCommission(
     previewRaw != null && Number.isFinite(previewRaw) ? previewRaw : null,
     defaultCommissionPercent,
+    commissionEnabled,
   );
 
   const onSave = () => {
@@ -64,6 +68,15 @@ export function DoctorCommissionCard({
           </p>
         </div>
       </div>
+
+      {!commissionEnabled ? (
+        <div className="border-b border-border bg-surface-sunken px-5 py-3">
+          <p className="text-[12.5px] text-ink-soft">
+            Commission is switched off platform-wide, so this doctor is currently billed nothing. The rate
+            below is saved for when it&apos;s switched back on in Settings.
+          </p>
+        </div>
+      ) : null}
 
       <CardContent className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -95,7 +108,11 @@ export function DoctorCommissionCard({
             {formatCommissionPercent(preview.percent)}
           </p>
           <p className="text-[12px] text-ink-muted">
-            {preview.source === "override" ? "Individual override" : "Inherited from platform default"}
+            {preview.source === "disabled"
+              ? "Commission switched off platform-wide"
+              : preview.source === "override"
+                ? "Individual override"
+                : "Inherited from platform default"}
           </p>
         </div>
       </CardContent>

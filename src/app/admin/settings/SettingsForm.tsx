@@ -16,8 +16,13 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
     register,
     handleSubmit,
     setError,
+    watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<PlatformSettingsInput>({ resolver: zodResolver(platformSettingsSchema), defaultValues });
+
+  // The rate field stays visible but inert while commission is switched off —
+  // the admin needs to see what rate is waiting to resume, not lose it.
+  const commissionEnabled = watch("commissionEnabled");
 
   const onSubmit = handleSubmit(async (data) => {
     const result = await updatePlatformSettingsAction(data);
@@ -78,8 +83,30 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
             their profile under Doctor Management.
           </p>
         </div>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-sunken px-4 py-3">
+            <div>
+              <p className="text-[13.5px] font-semibold text-ink">Charge commission</p>
+              <p className="mt-0.5 text-[12.5px] text-ink-muted">
+                {commissionEnabled
+                  ? "Every captured payment is split at the rate below."
+                  : "Free for doctors — nothing is deducted from any payment, including from doctors on an individual rate."}
+              </p>
+            </div>
+            <label className="relative inline-flex shrink-0 cursor-pointer items-center">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label="Charge commission"
+                className="peer sr-only"
+                {...register("commissionEnabled")}
+              />
+              <span className="block h-6 w-11 rounded-full bg-border-strong transition-colors peer-checked:bg-brand peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand" />
+              <span className="pointer-events-none absolute left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+            </label>
+          </div>
+
+          <div className="sm:w-1/2 sm:pr-2">
             <FieldLabel htmlFor="defaultCommissionPercent">
               <span className="inline-flex items-center gap-1.5">
                 <Percent className="size-3.5" aria-hidden />
@@ -94,7 +121,11 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
                 max={100}
                 step="0.01"
                 inputMode="decimal"
-                className="pr-8"
+                // readOnly, not disabled: a disabled field submits no value at
+                // all, so saving while commission is off would fail validation
+                // on a rate the admin never touched.
+                className={commissionEnabled ? "pr-8" : "pr-8 cursor-not-allowed opacity-55"}
+                readOnly={!commissionEnabled}
                 aria-invalid={!!errors.defaultCommissionPercent}
                 {...register("defaultCommissionPercent")}
               />
@@ -104,7 +135,9 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
             </div>
             <FieldError>{errors.defaultCommissionPercent?.message}</FieldError>
             <p className="mt-1.5 text-[12px] text-ink-muted">
-              Applies to future payments only — already-captured payments keep the rate that applied at the time.
+              {commissionEnabled
+                ? "Applies to future payments only — already-captured payments keep the rate that applied at the time."
+                : "Kept for when commission is switched back on. Payments captured while it's off stay free forever."}
             </p>
           </div>
         </CardContent>

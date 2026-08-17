@@ -34,7 +34,11 @@ export async function updatePlatformSettingsAction(input: unknown): Promise<Acti
     ipAddress: await getClientIp(),
     // The default rate decides what every non-overridden doctor is billed —
     // record the value so a later "why did our take change?" is answerable.
-    metadata: { defaultCommissionPercent: parsed.data.defaultCommissionPercent },
+    // The switch matters even more: while it's off nobody is billed at all.
+    metadata: {
+      defaultCommissionPercent: parsed.data.defaultCommissionPercent,
+      commissionEnabled: parsed.data.commissionEnabled,
+    },
   });
 
   revalidatePath("/admin/settings");
