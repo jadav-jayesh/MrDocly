@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { sendWhatsAppText } from "@/lib/whatsapp-api";
 import { createPhonePeRefund, getPhonePeRefundStatus, isPhonePeConfigured } from "@/lib/phonepe";
+import { reverseConsultationCredit } from "@/lib/data/earnings";
 
 const SWEEP_INTERVAL_MS = 30_000;
 
@@ -135,6 +136,10 @@ async function runRefundStatusSweep() {
             where: { phonepeRefundId: appointment.phonepeRefundId!, status: "pending" },
             data: { status: "completed", completedAt },
           });
+          // The money went back to the patient, so it can't also go to the
+          // doctor: voids the credit if it hasn't been paid out yet, adds a
+          // negative clawback against the next payout if it has.
+          await reverseConsultationCredit(appointment.id);
           if (appointment.patientPhone) {
             const amountRupees = (appointment.refundAmountPaise! / 100).toFixed(0);
             await sendWhatsAppText(

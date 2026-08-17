@@ -4,6 +4,7 @@ import { sendWhatsAppText, sendWhatsAppButtons } from "@/lib/whatsapp-api";
 import { getPhonePeOrderStatus, isPhonePeConfigured } from "@/lib/phonepe";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { commissionPaise, resolveCommission } from "@/lib/commission";
+import { creditConsultation } from "@/lib/data/earnings";
 
 /**
  * Only reached if the settings row somehow doesn't exist yet — every read
@@ -60,16 +61,27 @@ export async function applyPhonePeResult(appointment: PendingAppointment, result
     );
     const amountPaise = appointment.paymentAmountPaise ?? 0;
 
+    const commission = commissionPaise(amountPaise, percent);
     const { count } = await db.appointment.updateMany({
       where: { id: appointment.id, paymentStatus: "pending" },
       data: {
         paymentStatus: "paid",
         paymentCompletedAt: new Date(),
         commissionPercent: percent,
-        commissionAmountPaise: commissionPaise(amountPaise, percent),
+        commissionAmountPaise: commission,
       },
     });
     if (count === 0) return false; // already resolved by the other path
+
+    // Past the guard above, so this runs once per payment even when the
+    // webhook and the polling sweep observe the same result together. What
+    // the doctor is owed for this visit, on hold until it clears.
+    await creditConsultation({
+      appointmentId: appointment.id,
+      doctorId: appointment.doctorId,
+      grossPaise: amountPaise,
+      commissionPaise: commission,
+    });
 
     if (isHeldFlowBooking) {
       await confirmFlowBooking(appointment.id);

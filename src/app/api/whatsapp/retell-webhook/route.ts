@@ -8,6 +8,7 @@ import { findSessionForScheduledAt } from "@/lib/slots";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
 import { releasePaymentForReplacement } from "@/lib/payment-carryover";
+import { moveConsultationCredit } from "@/lib/data/earnings";
 import { handleReviewRatingTap, findPendingReview, completePendingReview } from "@/lib/review-request";
 
 /**
@@ -492,6 +493,13 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
       return;
     }
     throw err;
+  }
+
+  // The doctor's credit follows the payment onto the replacement row. A move,
+  // not a second credit — same rupees, and the replacement is the row that
+  // now has to reach "completed" before any of it becomes payable.
+  if (existingActive && carried) {
+    await moveConsultationCredit(existingActive.id, appointment.id);
   }
 
   const replacedSlot = existingActive ? { scheduledFor: existingActive.scheduledFor } : undefined;
