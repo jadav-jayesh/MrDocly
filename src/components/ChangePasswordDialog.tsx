@@ -52,9 +52,13 @@ export function ChangePasswordDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="secondary" size="sm">
+        {/* Icon-only below `sm`, matching LogoutButton — it sits next to that
+            button in a header that also carries the account name, and a
+            full-width label here was squeezing the name into an ellipsis on
+            a 390px screen. `aria-label` keeps the icon-only state named. */}
+        <Button variant="secondary" size="sm" aria-label="Change password">
           <KeyRound className="size-3.5" aria-hidden />
-          Change password
+          <span className="hidden sm:inline">Change password</span>
         </Button>
       </DialogTrigger>
       <DialogContent title="Change password" description="You'll stay signed in here — every other session gets signed out.">
