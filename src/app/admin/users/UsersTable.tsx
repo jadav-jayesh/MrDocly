@@ -14,7 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 import { DoctorActions } from "@/components/admin/DoctorActions";
 import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Input } from "@/components/ui/Field";
+import { DebouncedSearchInput } from "@/components/ui/DebouncedSearchInput";
 import { Table, type TableColumn } from "@/components/ui/Table";
 
 type UserRow = User & { doctor: Pick<Doctor, "id" | "specialty" | "verificationStatus"> | null };
@@ -180,22 +180,21 @@ export function UsersTable({
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-        <p className="text-[13.5px] text-ink-muted">
+        {/* Live: with search-as-you-type the row count changes while focus
+            stays in the input, so it has to be announced rather than just
+            silently redrawn. */}
+        <p className="text-[13.5px] text-ink-muted" aria-live="polite">
           {users.length} {isDoctorTab ? "doctor(s)" : "admin(s)"}
         </p>
         <div className="flex flex-wrap items-center gap-2.5">
-          <form method="get" action="/admin/users">
-            <input type="hidden" name="role" value={tab} />
-            <input type="hidden" name="filter" value={filter} />
-            <Input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Search by name or email…"
-              aria-label={isDoctorTab ? "Search doctors" : "Search admins"}
-              className="w-auto"
-            />
-          </form>
+          {/* No hidden role/filter inputs any more — the debounced input
+              carries the whole existing query string through, so the tab and
+              verification filter survive typing on their own. */}
+          <DebouncedSearchInput
+            value={q}
+            placeholder="Search by name or email…"
+            label={isDoctorTab ? "Search doctors" : "Search admins"}
+          />
           {/* Verification is a doctor-only idea — the select doesn't follow to
               the admins tab. */}
           {isDoctorTab ? (
