@@ -58,53 +58,19 @@ export default async function LoginPage() {
     >
       {/* ---------------- Welcome half ---------------- */}
       <aside className="relative hidden flex-col justify-center overflow-hidden px-12 py-14 lg:flex xl:px-16">
-        {/* Soft shapes + medical motifs, all decorative. */}
+        {/* The whole decorative layer — stethoscope motif, pulse rings, ECG
+            trace, medical glyphs, horizon swells — is one hand-drawn SVG
+            (public/brand/login-bg.svg). Scoped to this aside on purpose: the
+            form half keeps the plain page gradient so nothing competes with
+            the sign-in card. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-24 -top-28 size-[28rem] rounded-full"
-          style={{ background: "radial-gradient(circle, rgb(20 184 166 / 0.16) 0%, transparent 68%)" }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute right-[-6rem] top-1/4 size-[24rem] rounded-full"
-          style={{ background: "radial-gradient(circle, rgb(15 118 110 / 0.10) 0%, transparent 70%)" }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute right-[14%] top-[12%] size-40"
+          className="pointer-events-none absolute inset-0 z-0"
           style={{
-            backgroundImage: "radial-gradient(circle at 1px 1px, rgb(15 118 110 / 0.28) 2px, transparent 0)",
-            backgroundSize: "26px 26px",
+            backgroundImage: "url(/brand/login-bg.svg)",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
           }}
-        />
-        <svg
-          aria-hidden
-          viewBox="0 0 220 60"
-          className="pointer-events-none absolute bottom-[8%] left-6 h-16 w-56"
-          style={{ opacity: 0.3 }}
-        >
-          <path
-            d="M0 30 H52 L62 12 L74 48 L86 22 L96 30 H220"
-            fill="none"
-            stroke="var(--brand)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-
-        {/* Extracted from the approved mockup and keyed off its mint
-            background (see public/brand/doctor-illustration.png). Purely
-            decorative, so `alt=""` — the panel's text already carries the
-            meaning. Sits behind the content column. */}
-        <Image
-          src="/brand/doctor-illustration.png"
-          alt=""
-          width={750}
-          height={644}
-          priority
-          aria-hidden
-          className="pointer-events-none absolute bottom-0 right-0 z-0 w-[17rem] select-none xl:w-[21rem]"
         />
 
         <div className="relative z-10 w-full max-w-sm">
