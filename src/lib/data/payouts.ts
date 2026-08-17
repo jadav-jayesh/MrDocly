@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { balancesFrom, payoutTotals } from "@/lib/payouts";
+import { earningsWindowStart, startOfDay, startOfMonth, startOfWeek } from "@/lib/period";
 import { promoteDueEntries } from "@/lib/data/earnings";
 
 /**
@@ -55,6 +56,41 @@ export async function getPayouts(statusFilter: string, page = 1) {
 }
 
 /** Everything the doctor's own earnings page needs, in one round trip. */
+/**
+ * Net earned today, this week and this month.
+ *
+ * Bucketed by when the entry was CREDITED (`createdAt`), not by the
+ * appointment date. Two reasons: reversals and adjustments have no
+ * appointment to date them by, and these sit beside Available / On hold /
+ * Lifetime paid, which are all ledger-state figures — dating them differently
+ * would leave a doctor unable to reconcile the row.
+ *
+ * `void` entries are excluded: a refunded visit was never the doctor's money,
+ * so it should never have appeared in a period total either.
+ *
+ * One query, not three. The window starts at whichever of month-start and
+ * week-start is EARLIER — in the first days of a month the current week began
+ * in the previous one, and anchoring on month-start alone would silently drop
+ * those days from the weekly figure.
+ */
+export async function getEarningsByPeriod(doctorId: string, now = new Date()) {
+  const windowStart = earningsWindowStart(now);
+
+  const entries = await db.earningEntry.findMany({
+    where: { doctorId, status: { not: "void" }, createdAt: { gte: windowStart } },
+    select: { netPaise: true, createdAt: true },
+  });
+
+  const sumSince = (from: Date) =>
+    entries.reduce((total, entry) => (entry.createdAt >= from ? total + entry.netPaise : total), 0);
+
+  return {
+    todayPaise: sumSince(startOfDay(now)),
+    weekPaise: sumSince(startOfWeek(now)),
+    monthPaise: sumSince(startOfMonth(now)),
+  };
+}
+
 export async function getDoctorEarnings(doctorId: string) {
   await promoteDueEntries();
 
@@ -70,8 +106,9 @@ export async function getDoctorEarnings(doctorId: string) {
   ]);
 
   const commissionPaise = entries.reduce((sum, entry) => sum + entry.commissionPaise, 0);
+  const periods = await getEarningsByPeriod(doctorId);
 
-  return { entries, payouts, account, commissionPaise, ...balancesFrom(entries) };
+  return { entries, payouts, account, commissionPaise, ...periods, ...balancesFrom(entries) };
 }
 
 export async function getPayoutById(payoutId: string) {

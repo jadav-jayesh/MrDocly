@@ -1,5 +1,14 @@
 import type { Metadata } from "next";
-import { Wallet, Clock, HandCoins, Percent, Receipt } from "lucide-react";
+import {
+  Wallet,
+  Clock,
+  HandCoins,
+  Percent,
+  Receipt,
+  CalendarDays,
+  CalendarRange,
+  Sun,
+} from "lucide-react";
 import { requireDoctorAccount } from "@/lib/auth/guards";
 import { getDoctorEarnings } from "@/lib/data/payouts";
 import { formatPaise } from "@/lib/payouts";
@@ -143,6 +152,33 @@ export default async function EarningsPage() {
         <p className="text-[13.5px] text-ink-muted">
           What you&apos;ve earned, what&apos;s cleared for payout, and every transfer sent to you.
         </p>
+      </div>
+
+      {/* Earned, then held/paid. The three period figures answer "how am I
+          doing", the four below answer "where is it" — different questions, so
+          they don't share a row. */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat
+          icon={Sun}
+          plate="icon-plate-brand"
+          label="Today"
+          value={formatPaise(earnings.todayPaise)}
+          hint="Credited since midnight"
+        />
+        <Stat
+          icon={CalendarRange}
+          plate="icon-plate-brand"
+          label="This week"
+          value={formatPaise(earnings.weekPaise)}
+          hint="Monday to today"
+        />
+        <Stat
+          icon={CalendarDays}
+          plate="icon-plate-brand"
+          label="This month"
+          value={formatPaise(earnings.monthPaise)}
+          hint={new Date().toLocaleString("en-IN", { month: "long" })}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
