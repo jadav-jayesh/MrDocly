@@ -11,7 +11,6 @@ import {
   History,
   UserRound,
   CalendarDays,
-  ClipboardList,
   ScrollText,
   Star,
   Settings,
@@ -19,6 +18,7 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { SidebarAccount } from "@/components/dashboard/SidebarAccount";
 import type { Role } from "@/lib/auth/roles";
 
 // "Dashboard" and "Profile" said nothing about what's actually there —
@@ -36,26 +36,42 @@ const DOCTOR_NAV_ITEMS = [
 
 // Doctor verification lives inside User Management (a doctor's account
 // and their verification decision are the same row, not two workflows),
-// so there's no separate "Doctors" entry here.
+// so there's no separate "Doctors" entry here. Appointments and
+// consultations were likewise two entries onto two near-identical
+// read-only tables — they're one "Oversight" entry with a `?type=` filter.
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/users", label: "Doctor Management", icon: Users, matchAlso: "/admin/doctors" },
-  { href: "/admin/appointments", label: "Appointment Oversight", icon: CalendarDays },
-  { href: "/admin/consultations", label: "Consultation Records", icon: ClipboardList },
+  { href: "/admin/users", label: "User Management", icon: Users, matchAlso: "/admin/doctors" },
+  { href: "/admin/oversight", label: "Oversight", icon: CalendarDays },
   { href: "/admin/audit-log", label: "Audit Log", icon: ScrollText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
-const NAV_BY_ROLE: Record<Role, { home: string; sectionLabel: string; ariaLabel: string; items: typeof DOCTOR_NAV_ITEMS }> = {
-  doctor: { home: "/dashboard", sectionLabel: "Doctor Portal", ariaLabel: "Dashboard", items: DOCTOR_NAV_ITEMS },
-  admin: { home: "/admin", sectionLabel: "Admin Console", ariaLabel: "Admin", items: ADMIN_NAV_ITEMS },
+const NAV_BY_ROLE: Record<
+  Role,
+  { home: string; profile: string; sectionLabel: string; ariaLabel: string; items: typeof DOCTOR_NAV_ITEMS }
+> = {
+  doctor: {
+    home: "/dashboard",
+    profile: "/dashboard/profile",
+    sectionLabel: "Doctor Portal",
+    ariaLabel: "Dashboard",
+    items: DOCTOR_NAV_ITEMS,
+  },
+  admin: {
+    home: "/admin",
+    profile: "/admin/profile",
+    sectionLabel: "Admin Console",
+    ariaLabel: "Admin",
+    items: ADMIN_NAV_ITEMS,
+  },
 };
 
 const COLLAPSE_STORAGE_KEY = "mrdocly-sidebar-collapsed";
 
-export function Sidebar({ role }: { role: Role }) {
+export function Sidebar({ role, user }: { role: Role; user: { name: string; email: string } }) {
   const pathname = usePathname();
-  const { home, sectionLabel, ariaLabel, items } = NAV_BY_ROLE[role];
+  const { home, profile, sectionLabel, ariaLabel, items } = NAV_BY_ROLE[role];
 
   // Read the saved preference after mount, not during render — the server
   // render (and the client's very first paint) has no localStorage to read,
@@ -164,6 +180,12 @@ export function Sidebar({ role }: { role: Role }) {
             );
           })}
         </nav>
+
+        {/* Inside the hover-to-widen wrapper, not a sibling of it — a
+            collapsed sidebar should widen when you reach for your account,
+            the same as it does for the nav. `mt-auto` pins it to the
+            bottom. */}
+        <SidebarAccount name={user.name} email={user.email} href={profile} collapsed={isNarrow} />
       </div>
     </aside>
   );
