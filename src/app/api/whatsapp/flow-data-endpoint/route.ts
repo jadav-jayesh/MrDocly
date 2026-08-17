@@ -94,8 +94,17 @@ async function doctorImageBase64(photoUrl: string | null): Promise<string> {
   const cached = doctorImageCache.get(photoUrl);
   if (cached !== undefined) return cached;
   try {
-    const filePath = path.join(process.cwd(), "public", photoUrl);
-    const buf = await sharp(filePath).resize(72, 72, { fit: "cover" }).jpeg({ quality: 62 }).toBuffer();
+    // photoUrl may carry a ?v= cache-buster for the browser/CDN; strip it
+    // before resolving the on-disk file.
+    const filePath = path.join(process.cwd(), "public", photoUrl.replace(/\?.*$/, ""));
+    // density lets sharp rasterize SVG avatars crisply; flatten avoids a black
+    // matte where the source has alpha; 96px JPEG keeps the thumbnail sharp yet
+    // small in the encrypted Flow payload.
+    const buf = await sharp(filePath, { density: 160 })
+      .resize(96, 96, { fit: "cover" })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 72 })
+      .toBuffer();
     const b64 = buf.toString("base64");
     doctorImageCache.set(photoUrl, b64);
     return b64;
