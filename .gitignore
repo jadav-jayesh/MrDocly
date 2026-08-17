@@ -23,7 +23,7 @@ yarn-error.log*
 logs/
 
 # test/coverage
-coverage/
+/coverage/
 .nyc_output/
 
 # editor/OS
