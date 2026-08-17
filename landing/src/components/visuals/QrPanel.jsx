@@ -20,7 +20,11 @@ const WHATSAPP_BADGE =
  */
 export function QrPanel() {
   return (
-    <div className="flex w-full max-w-[13.5rem] shrink-0 flex-col items-center gap-4">
+    // Hidden on phones: a QR code is for a visitor reading on one device with
+    // their phone in a pocket. On the phone itself there is nothing to scan it
+    // with, and the WhatsApp button right above it already opens the same
+    // deep link — so on mobile this is a dead 13rem block above the fold.
+    <div className="hidden w-full max-w-[13.5rem] shrink-0 flex-col items-center gap-4 sm:flex">
       <div className="w-full rounded-[1.5rem] border border-border bg-surface p-5 text-center shadow-[var(--edge-light),var(--shadow-raised)]">
         <p className="whitespace-pre-line text-[15px] font-bold leading-snug text-ink">
           {hero.qr.heading}
