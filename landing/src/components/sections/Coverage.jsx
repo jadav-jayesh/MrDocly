@@ -1,15 +1,32 @@
-import { MapPin, Building2 } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { coverage } from "@/data/content.js";
 import { Reveal } from "@/components/ui/Reveal.jsx";
 import { SectionHeading } from "@/components/ui/SectionHeading.jsx";
 
 /**
- * The per-city landmark PNGs the original design used were never shipped with
- * this branch (`public/images/coverage/*` is absent), so the cards rendered
- * blank. Until real landmark art exists, each city gets a consistent building
- * glyph in a soft tile — themeable, retina-crisp, and clearly intentional
- * rather than a broken <img>. Swap back to per-city art here if it lands.
+ * The city landmarks, cropped straight from the approved design, one file
+ * per city — see `public/images/coverage`.
+ *
+ * Deliberately these rather than the vector marks in the brand asset pack:
+ * every `locations/*.svg` in that pack draws the same generic three-stroke
+ * building for all six cities and bakes the city name and status into the
+ * file as Arial `<text>`. That would lose the six distinct landmarks the
+ * design is actually built on, put un-selectable, un-translatable,
+ * un-restylable text inside an image, and hard-code a green that no longer
+ * tracks the theme. The crops keep the drawings the design approved.
  */
+const LANDMARK_SRC = {
+  // Cut fresh from the current design rather than reused from the earlier
+  // `nadiad.png`, which is from a previous revision of the mock: it draws a
+  // gateway rather than the church this design shows, and bakes a verified
+  // check badge into the bitmap that nothing on this card asks for.
+  Nadiad: "/images/coverage/nadiad-church.png",
+  Ahmedabad: "/images/coverage/ahmedabad.png",
+  Vadodara: "/images/coverage/vadodara.png",
+  Gandhinagar: "/images/coverage/gandhinagar.png",
+  Anand: "/images/coverage/anand.png",
+  Surat: "/images/coverage/surat.png",
+};
 
 /**
  * Coverage.
@@ -28,6 +45,19 @@ export function Coverage() {
   return (
     <section id="coverage" className="section pt-0 lg:pt-0">
       <div className="container-page relative">
+        {/* The dotted map — decorative, and the one thing in this section
+            allowed to sit outside the measure. Hidden below lg, where it
+            would collide with the centred heading rather than frame it.
+            Its background was keyed out to transparency; as shipped it was
+            an opaque near-white bitmap that drew a visible pale rectangle
+            over the page. */}
+        <img
+          src="/images/coverage/dot-map.png"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute right-0 top-0 hidden w-[240px] opacity-80 lg:block xl:w-[300px]"
+        />
+
         {/* The shared opener rather than a hand-rolled copy of it. This block
             already carried `SectionHeading`'s exact type scale, so the only
             thing the local copy contributed was a lede sitting at `mt-4`
@@ -48,14 +78,15 @@ export function Coverage() {
         <div className="section-body grid gap-4 lg:grid-cols-[minmax(20rem,0.85fr)_minmax(0,2fr)] lg:items-stretch">
           {/* The live city. */}
           <Reveal className="card flex items-center gap-5 p-6 sm:p-7">
-            {/* Building glyph in a soft green tile — stands in for the live
-                city's landmark art, sized to the card. */}
-            <div
+            {/* Height-constrained with `w-auto`, never `size-*`: the landmark
+                art is a different aspect ratio in every file, and a square
+                box would squash each one differently. */}
+            <img
+              src={LANDMARK_SRC[coverage.live.city]}
+              alt=""
               aria-hidden
-              className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-success-soft sm:size-24"
-            >
-              <Building2 className="size-10 text-success sm:size-12" strokeWidth={1.6} />
-            </div>
+              className="h-20 w-auto shrink-0 object-contain sm:h-24"
+            />
 
             <div className="min-w-0">
               <h3 className="font-display text-[1.625rem] text-ink">{coverage.live.city}</h3>
@@ -89,12 +120,12 @@ export function Coverage() {
                   key={city}
                   className="card flex flex-col items-center justify-center gap-2.5 px-2 py-4 text-center"
                 >
-                  <div
+                  <img
+                    src={LANDMARK_SRC[city]}
+                    alt=""
                     aria-hidden
-                    className="flex size-12 items-center justify-center rounded-xl bg-black/[0.04]"
-                  >
-                    <Building2 className="size-6 text-ink-muted" strokeWidth={1.6} />
-                  </div>
+                    className="h-14 w-auto max-w-full object-contain"
+                  />
                   <span className="text-[12.5px] font-semibold text-ink">{city}</span>
                 </li>
               ))}
