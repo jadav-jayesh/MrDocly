@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
+    "backfill:earnings": "tsx scripts/backfill-earnings.mts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },
