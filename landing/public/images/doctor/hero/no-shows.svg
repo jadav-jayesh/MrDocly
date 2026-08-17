@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<title>No Shows</title>
+
+<path d="M17 45h30l-4-8V25a11 11 0 0 0-22 0v12l-4 8Z" fill="#ECFDF5" stroke="#16A34A" stroke-width="3"/>
+<path d="M27 51h10" stroke="#16A34A" stroke-width="3" stroke-linecap="round"/>
+
+</svg>

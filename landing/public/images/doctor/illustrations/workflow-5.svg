@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<title>Confirmed appointment</title>
+<circle cx="32" cy="32" r="20" fill="#ECFDF5"/>
+<circle cx="32" cy="32" r="16" fill="white" stroke="#16A34A" stroke-width="2.6"/>
+<path d="M24 32.5l5.3 5.2L41 26.5" stroke="#16A34A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="32" cy="32" r="20" stroke="#16A34A" stroke-width="1.4" opacity=".35"/>
+</svg>
