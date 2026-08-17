@@ -1,16 +1,11 @@
+import Link from "next/link";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/cn";
-import type { Role } from "@/lib/auth/roles";
-
-const ROLE_LABEL: Record<Role, string> = {
-  admin: "Admin",
-  doctor: "Doctor",
-};
 
 /**
  * Decorative in every use — the name it abbreviates is always rendered as
- * text right next to it, or supplied as a `title` when the sidebar is
- * collapsed.
+ * text right next to it, or supplied as the link's `aria-label` when the
+ * text itself is hidden at narrow widths.
  */
 export function InitialsAvatar({ name, className }: { name: string; className?: string }) {
   return (
@@ -28,12 +23,14 @@ export function InitialsAvatar({ name, className }: { name: string; className?: 
 }
 
 /**
- * Who you are signed in as — the mobile fallback only.
+ * Who you are signed in as, in the header — at every breakpoint, and the way
+ * into your own profile. It sat at the bottom of the sidebar before, which
+ * hid it entirely below `lg` (the sidebar is `hidden lg:flex`) and put the
+ * account in a different place depending on window width.
  *
- * On desktop this lives at the bottom of the sidebar (see SidebarAccount).
- * The sidebar is `hidden lg:flex`, so below `lg` there'd be nothing at all
- * telling you which account you're in; this keeps that answer on screen at
- * the one breakpoint the sidebar can't.
+ * No role pill: the nav beside it is already either the Admin Console or the
+ * Doctor Portal, and a chip repeating that inside a compact control was the
+ * one element with nothing left to say.
  *
  * Everything here comes from the session the guard already loaded, so it
  * costs no extra query.
@@ -41,35 +38,32 @@ export function InitialsAvatar({ name, className }: { name: string; className?: 
 export function AccountBadge({
   name,
   email,
-  role,
+  href,
   className,
 }: {
   name: string;
   email: string;
-  role: string;
+  /** Profile page for this role — the account block is the only way there. */
+  href: string;
   className?: string;
 }) {
-  const roleLabel = ROLE_LABEL[role as Role] ?? role;
-
   return (
-    <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
-      <InitialsAvatar name={name} />
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="truncate text-[14.5px] font-semibold leading-tight text-ink">{name}</p>
-          {/* Same reason as the email below: on a 390px header the two
-              action buttons leave barely enough room for the name itself,
-              and the pill was truncating it to a single letter. The nav
-              already makes which side of the app you're in obvious there. */}
-          <span
-            className="hidden shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold uppercase tracking-wide sm:inline-block"
-            style={{ backgroundColor: "var(--surface-sunken)", color: "var(--ink-muted)" }}
-          >
-            {roleLabel}
-          </span>
-        </div>
-        <p className="hidden truncate text-[12px] leading-tight text-ink-muted sm:block">{email}</p>
+    <Link
+      href={href}
+      // The name/email pair is hidden below `sm`, where the header can't
+      // spare the width, so the accessible name has to come from here.
+      aria-label={`${name} — account settings`}
+      title={name}
+      className={cn(
+        "flex min-w-0 items-center gap-2.5 rounded-full border border-transparent py-1 pl-1 pr-1 transition-colors hover:border-border hover:bg-surface-sunken sm:pr-3",
+        className,
+      )}
+    >
+      <InitialsAvatar name={name} className="size-8" />
+      <div className="hidden min-w-0 sm:block">
+        <p className="truncate text-[13px] font-semibold leading-tight text-ink">{name}</p>
+        <p className="truncate text-[11.5px] leading-tight text-ink-muted">{email}</p>
       </div>
-    </div>
+    </Link>
   );
 }
