@@ -1,10 +1,20 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 
 export const AUDIT_LOG_PAGE_SIZE = 20;
 
-export async function getAuditLog(actionFilter: string, page = 1) {
-  const where = actionFilter === "all" ? {} : { action: actionFilter };
+export async function getAuditLog(
+  actionFilter: string,
+  page = 1,
+  range: { gte?: Date; lt?: Date } = {},
+) {
+  const where: Prisma.AuditLogWhereInput = {
+    ...(actionFilter === "all" ? {} : { action: actionFilter }),
+    // Spreads to nothing when neither bound is set, so an unfiltered call
+    // still hits the same query shape it always did.
+    ...(range.gte || range.lt ? { createdAt: range } : {}),
+  };
   const [events, total] = await Promise.all([
     db.auditLog.findMany({
       where,
