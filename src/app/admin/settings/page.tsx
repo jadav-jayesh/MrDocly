@@ -17,7 +17,7 @@ export default async function SettingsPage() {
         <p className="text-[13.5px] text-ink-muted">Platform-wide configuration.</p>
       </div>
 
-      <div className="mx-auto max-w-3xl">
+      <div>
         <SettingsForm
           defaultValues={{
             supportEmail: settings.supportEmail,
