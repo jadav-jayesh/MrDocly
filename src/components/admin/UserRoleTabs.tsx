@@ -14,20 +14,16 @@ const ICONS: Record<UserTab, typeof Stethoscope> = {
  *
  * Plain links, not a client-side <Select>: this is the page's primary
  * dimension rather than a refinement of it, so it should read as two
- * destinations and stay usable (and middle-clickable) with no JS. `q` rides
- * along because a name someone typed is meaningful against both populations;
- * `filter` and `page` are dropped, since a doctor verification state means
- * nothing on the admins side and page 3 of one list isn't page 3 of the other.
+ * destinations and stay usable (and middle-clickable) with no JS.
+ *
+ * Every refinement is dropped on the way across — search, verification
+ * filter, page. Each tab is its own view of its own population, and arriving
+ * at one already narrowed by a search typed against the other is a filtered
+ * result nobody asked for. The counts below are therefore unfiltered too:
+ * they say how big each population is, not how much of it some stale query
+ * happens to match.
  */
-export function UserRoleTabs({
-  tab,
-  q,
-  counts,
-}: {
-  tab: UserTab;
-  q: string;
-  counts: Record<UserTab, number>;
-}) {
+export function UserRoleTabs({ tab, counts }: { tab: UserTab; counts: Record<UserTab, number> }) {
   return (
     <div
       className="inline-flex items-center gap-1 rounded-xl border border-border p-1"
@@ -36,13 +32,10 @@ export function UserRoleTabs({
       {USER_TABS.map((option) => {
         const active = option.value === tab;
         const Icon = ICONS[option.value];
-        const params = new URLSearchParams({ role: option.value });
-        if (q) params.set("q", q);
-
         return (
           <Link
             key={option.value}
-            href={`/admin/users?${params.toString()}`}
+            href={`/admin/users?role=${option.value}`}
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors",

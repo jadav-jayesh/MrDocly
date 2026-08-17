@@ -41,16 +41,15 @@ export async function getUsers(tab: UserTab, filter: string, page = 1, q = "") {
 }
 
 /**
- * Counts shown on the tabs themselves. Deliberately NOT filtered by the
- * verification <select> — a tab that changed its own count as you filtered
- * inside it would be reporting on the filter, not on the population. The
- * search term does apply, so switching tabs mid-search says how many matches
- * are waiting on the other side rather than hiding them behind a zero.
+ * Counts shown on the tabs themselves — whole populations, filtered by
+ * nothing. Neither the verification <select> nor the search box applies:
+ * both are refinements *within* a tab, and switching tabs drops them, so a
+ * count that honoured them would describe a view you're about to leave.
  */
-export async function getUserTabCounts(q = "") {
+export async function getUserTabCounts() {
   const [doctor, admin] = await Promise.all([
-    db.user.count({ where: buildWhere("doctor", "all", q) }),
-    db.user.count({ where: buildWhere("admin", "all", q) }),
+    db.user.count({ where: buildWhere("doctor", "all", "") }),
+    db.user.count({ where: buildWhere("admin", "all", "") }),
   ]);
   return { doctor, admin };
 }

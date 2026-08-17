@@ -31,7 +31,7 @@ export default async function UsersPage({
 
   const [{ users, total }, counts] = await Promise.all([
     getUsers(tab, filter, page, q),
-    getUserTabCounts(q),
+    getUserTabCounts(),
   ]);
   const totalPages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
 
@@ -55,7 +55,7 @@ export default async function UsersPage({
         </div>
       </div>
 
-      <UserRoleTabs tab={tab} q={q} counts={counts} />
+      <UserRoleTabs tab={tab} counts={counts} />
 
       <UsersTable users={users} currentUserId={admin.id} tab={tab} filter={filter} q={q} />
       <Pager
