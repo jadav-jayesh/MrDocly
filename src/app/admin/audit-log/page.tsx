@@ -72,13 +72,13 @@ export default async function AuditLogPage({
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {/* `total`, not `events.length` — the latter counts the current
               page and reads as "20 events" on a 400-event log. */}
           <p className="text-[13.5px] text-ink-muted">
             {total} event{total === 1 ? "" : "s"}
           </p>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <DateRangeFilter label="Events" />
             <StatusFilterSelect
               paramName="action"

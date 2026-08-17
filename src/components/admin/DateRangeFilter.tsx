@@ -46,14 +46,16 @@ export function DateRangeFilter({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    // Stays one row on a phone: two date inputs sharing the width beats
+    // stacking them with the word "to" stranded on its own line.
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <Input
         type="date"
         value={from}
         max={to || undefined}
         onChange={(event) => apply({ from: event.target.value })}
         aria-label={`${label} from`}
-        className="w-auto"
+        className="min-w-0 flex-1 sm:w-auto sm:flex-none"
       />
       <span className="text-[12.5px] text-ink-muted">to</span>
       <Input
@@ -62,7 +64,7 @@ export function DateRangeFilter({
         min={from || undefined}
         onChange={(event) => apply({ to: event.target.value })}
         aria-label={`${label} to`}
-        className="w-auto"
+        className="min-w-0 flex-1 sm:w-auto sm:flex-none"
       />
       {hasDateRange(from, to) ? (
         <button

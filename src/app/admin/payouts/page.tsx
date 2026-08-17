@@ -62,7 +62,10 @@ export default async function PayoutsPage({
           <Link href={`/admin/doctors/${balance.doctorId}`} className="font-medium text-ink hover:text-brand">
             {balance.name}
           </Link>
-          <p className="text-[12px] text-ink-muted">{balance.email}</p>
+          {/* Dropped on phones: the name identifies the doctor and the
+              payable figure is what this page is for — the email is the
+              widest thing in the row and the least load-bearing. */}
+          <p className="hidden text-[12px] text-ink-muted sm:block">{balance.email}</p>
         </>
       ),
     },
@@ -182,7 +185,7 @@ export default async function PayoutsPage({
 
       {view === "balances" ? (
         <div className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+          <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <p className="text-[13.5px] text-ink-muted">{balances.length} doctor(s) with earnings</p>
             <p className="text-[13.5px] text-ink-soft">
               Owed right now: <span className="font-semibold tabular-nums text-ink">{formatPaise(totalPayable)}</span>
@@ -200,7 +203,7 @@ export default async function PayoutsPage({
       ) : (
         <>
           <div className="card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+            <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <p className="text-[13.5px] text-ink-muted">{total} payout(s)</p>
               <StatusFilterSelect
                 paramName="status"

@@ -31,7 +31,7 @@ export function StatusFilterSelect({
   };
 
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} className="w-auto" aria-label={label}>
+    <Select value={value} onChange={(e) => onChange(e.target.value)} className="w-full sm:w-auto" aria-label={label}>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}

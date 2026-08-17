@@ -45,9 +45,15 @@ export function RejectDoctorDialog({ doctorId, doctorName }: { doctorId: string;
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="danger">
-          <XCircle className="size-3.5" aria-hidden />
-          Reject
+        <Button
+          size="sm"
+          variant="danger"
+          className="size-9 px-0 sm:size-auto sm:px-4"
+          aria-label={`Reject ${doctorName}`}
+          title="Reject"
+        >
+          <XCircle className="size-4 sm:size-3.5" aria-hidden />
+          <span className="hidden sm:inline">Reject</span>
         </Button>
       </DialogTrigger>
       <DialogContent

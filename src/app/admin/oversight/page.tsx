@@ -154,8 +154,8 @@ export default async function OversightPage({
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <RecordTypeTabs type={type} q={q} />
             {/* Live: with search-as-you-type the count changes while focus
                 stays in the input, so it has to be announced rather than
@@ -165,7 +165,7 @@ export default async function OversightPage({
               {total === 1 ? "" : "s"}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             {/* No hidden type/status inputs any more — the debounced input
                 carries the whole existing query string through, so the record
                 type and status filter survive typing on their own. */}

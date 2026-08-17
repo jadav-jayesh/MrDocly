@@ -76,7 +76,7 @@ export function DebouncedSearchInput({
   }, [draft, value, queryString, pathname, paramName, delayMs, router]);
 
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative w-full sm:w-auto", className)}>
       <Search
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint"
         aria-hidden
@@ -87,7 +87,7 @@ export function DebouncedSearchInput({
         onChange={(event) => setDraft(event.target.value)}
         placeholder={placeholder}
         aria-label={label}
-        className="w-auto pl-9 pr-9"
+        className="w-full pl-9 pr-9 sm:w-auto"
       />
       {isPending ? (
         <LoaderCircle
