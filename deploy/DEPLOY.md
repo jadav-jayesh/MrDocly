@@ -17,3 +17,14 @@ Single droplet, one domain (mrdocly.com), Cloudflare in front (SSL).
     rsync -a dist/ root@HOST:/var/www/landing/
 
 ## Build & deploy app: see repo root (npm run build; pm2 restart mrdocly)
+
+## Timezone (IMPORTANT)
+The app is India-only and does slot math in the process-local timezone. The
+server MUST run in IST or past/future slot filtering and labels are wrong:
+    timedatectl set-timezone Asia/Kolkata   # then restart the app (pm2 restart mrdocly)
+(Server TZ is set; persists across reboots.)
+
+## Demo doctor photos
+Seeded doctors' Doctor.photoUrl points at /uploads/doctors/avatar-N.webp
+(gender-matched). Real doctor uploads replace these dynamically. The WhatsApp
+Flow embeds each photo as a base64 thumbnail (see flow-data-endpoint).
