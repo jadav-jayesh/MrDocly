@@ -201,7 +201,9 @@ export function ProfileForm({
       (values.about ?? "").length > 0,
       languages.length > 0,
       Object.values(availability).some((d) => d?.enabled && (d.sessions ?? []).length > 0),
-      (values.consultationFee ?? 0) > 0,
+      // `consultationFee` is `string | number` in the form's own shape — a
+      // number input hands back the string it holds until zod parses it.
+      Number(values.consultationFee ?? 0) > 0,
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   })();

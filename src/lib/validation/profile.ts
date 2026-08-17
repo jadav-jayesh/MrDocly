@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredInt } from "@/lib/validation/fields";
 import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -96,8 +97,8 @@ export const profileSchema = z.object({
   registrationNumber: z.string().trim().min(3),
   city: z.string().trim().min(2),
   clinicName: z.string().trim().max(160).optional().default(""),
-  yearsExperience: z.coerce.number().int().min(0).max(70),
-  consultationFee: z.coerce.number().int().min(0).max(1_000_000),
+  yearsExperience: requiredInt({ max: 70, message: "Enter your years of experience" }),
+  consultationFee: requiredInt({ max: 1_000_000, message: "Enter your consultation fee" }),
   languages: z.array(z.string()).default([]),
   about: z.string().trim().max(2000).optional().default(""),
   availability: z.object(
