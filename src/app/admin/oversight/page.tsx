@@ -13,7 +13,7 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
 import { RecordTypeTabs } from "@/components/admin/RecordTypeTabs";
 import { Pager } from "@/components/ui/Pager";
-import { Input } from "@/components/ui/Field";
+import { DebouncedSearchInput } from "@/components/ui/DebouncedSearchInput";
 import { Table, type TableColumn } from "@/components/ui/Table";
 
 type AppointmentRow = Awaited<ReturnType<typeof getAppointments>>["appointments"][number];
@@ -157,24 +157,23 @@ export default async function OversightPage({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <RecordTypeTabs type={type} q={q} />
-            <p className="text-[13.5px] text-ink-muted">
+            {/* Live: with search-as-you-type the count changes while focus
+                stays in the input, so it has to be announced rather than
+                silently redrawn. */}
+            <p className="text-[13.5px] text-ink-muted" aria-live="polite">
               {total} {noun}
               {total === 1 ? "" : "s"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <form method="get" action="/admin/oversight">
-              <input type="hidden" name="type" value={type} />
-              <input type="hidden" name="status" value={status} />
-              <Input
-                type="search"
-                name="q"
-                defaultValue={q}
-                placeholder="Search by patient or doctor…"
-                aria-label={`Search ${type}`}
-                className="w-auto"
-              />
-            </form>
+            {/* No hidden type/status inputs any more — the debounced input
+                carries the whole existing query string through, so the record
+                type and status filter survive typing on their own. */}
+            <DebouncedSearchInput
+              value={q}
+              placeholder="Search by patient or doctor…"
+              label={`Search ${type}`}
+            />
             {/* Remounted per type (`key`) so the <select> picks up the new
                 option list and the reset-to-"all" status, instead of showing
                 a stale value it no longer has an option for. */}
