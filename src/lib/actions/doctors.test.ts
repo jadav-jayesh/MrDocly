@@ -3,6 +3,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const requireAdminMock = vi.fn();
 const findUniqueMock = vi.fn();
 const updateMock = vi.fn();
+const userFindUniqueMock = vi.fn();
+const userUpdateMock = vi.fn();
+const transactionMock = vi.fn();
 const logAuditMock = vi.fn();
 
 vi.mock("@/lib/auth/guards", () => ({ requireAdmin: requireAdminMock }));
@@ -15,10 +18,35 @@ vi.mock("@/lib/db", () => ({
       findUnique: findUniqueMock,
       update: updateMock,
     },
+    user: {
+      findUnique: userFindUniqueMock,
+      update: userUpdateMock,
+    },
+    $transaction: transactionMock,
   },
 }));
 
-const { verifyDoctorAction, rejectDoctorAction } = await import("@/lib/actions/doctors");
+const { verifyDoctorAction, rejectDoctorAction, adminUpdateDoctorProfileAction } = await import(
+  "@/lib/actions/doctors"
+);
+
+/** Every field `adminDoctorProfileSchema` requires, so tests can vary one at a time. */
+const PROFILE_INPUT = {
+  name: "Dr. Test",
+  email: "doc@example.com",
+  specialty: "Cardiology",
+  qualification: "MBBS, MD",
+  registrationNumber: "MH-12345",
+  city: "Pune",
+  clinicName: "",
+  yearsExperience: 9,
+  consultationFee: 500,
+  languages: [],
+  about: "",
+  availability: Object.fromEntries(
+    ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, { enabled: false, sessions: [] }]),
+  ),
+};
 
 const ADMIN = { id: "admin-1", email: "admin@example.com", name: "Admin", role: "admin" };
 const PENDING_DOCTOR = {
@@ -31,7 +59,56 @@ beforeEach(() => {
   requireAdminMock.mockReset().mockResolvedValue(ADMIN);
   findUniqueMock.mockReset();
   updateMock.mockReset();
+  userFindUniqueMock.mockReset();
+  userUpdateMock.mockReset();
+  transactionMock.mockReset().mockResolvedValue([]);
   logAuditMock.mockReset();
+});
+
+describe("adminUpdateDoctorProfileAction", () => {
+  it("writes the new login email and logs it as its own audit event", async () => {
+    findUniqueMock.mockResolvedValue({ ...PENDING_DOCTOR, userId: "user-1" });
+    userFindUniqueMock.mockResolvedValue(null); // address is free
+
+    const result = await adminUpdateDoctorProfileAction("doc-1", {
+      ...PROFILE_INPUT,
+      email: "New@Example.com",
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(userUpdateMock).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { name: "Dr. Test", email: "new@example.com" },
+    });
+    // Both addresses, or the account can't be tied to its earlier audit rows.
+    const emailEvent = logAuditMock.mock.calls
+      .map((call) => call[0])
+      .find((event) => event.action === "user.email_change");
+    expect(emailEvent?.metadata).toMatchObject({ from: "doc@example.com", to: "new@example.com" });
+  });
+
+  it("refuses an address another account already holds, without writing anything", async () => {
+    findUniqueMock.mockResolvedValue({ ...PENDING_DOCTOR, userId: "user-1" });
+    userFindUniqueMock.mockResolvedValue({ id: "someone-else", email: "taken@example.com" });
+
+    const result = await adminUpdateDoctorProfileAction("doc-1", {
+      ...PROFILE_INPUT,
+      email: "taken@example.com",
+    });
+
+    expect(result).toMatchObject({ success: false, fieldErrors: { email: expect.any(String) } });
+    expect(transactionMock).not.toHaveBeenCalled();
+  });
+
+  it("skips the uniqueness query entirely when the email is unchanged", async () => {
+    findUniqueMock.mockResolvedValue({ ...PENDING_DOCTOR, userId: "user-1" });
+
+    const result = await adminUpdateDoctorProfileAction("doc-1", PROFILE_INPUT);
+
+    expect(result).toEqual({ success: true });
+    expect(userFindUniqueMock).not.toHaveBeenCalled();
+    expect(logAuditMock.mock.calls.map((call) => call[0].action)).not.toContain("user.email_change");
+  });
 });
 
 describe("verifyDoctorAction", () => {

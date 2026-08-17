@@ -107,6 +107,20 @@ export const profileSchema = z.object({
     >,
   ),
 });
+/**
+ * The same profile, plus the login email — the admin-only variant, used by
+ * `adminUpdateDoctorProfileAction`.
+ *
+ * Email is an extension rather than a field on `profileSchema` itself because
+ * that schema also backs the doctor's own Practice Profile form, and a doctor
+ * changing the address they sign in with is a different decision from an admin
+ * correcting it on their behalf.
+ */
+export const adminDoctorProfileSchema = profileSchema.extend({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+});
+export type AdminDoctorProfileInput = z.input<typeof adminDoctorProfileSchema>;
+
 // `z.input`, not `z.infer` — see the matching note in
 // `src/lib/validation/consultation.ts`; the `.default()` fields here
 // (clinicName, about, languages, the per-day start/end times) create the
