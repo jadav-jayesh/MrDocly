@@ -60,7 +60,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
           </div>
           <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <div>
-              <FieldLabel htmlFor="supportEmail">
+              <FieldLabel htmlFor="supportEmail" required>
                 <span className="inline-flex items-center gap-1.5">
                   <Mail className="size-3.5" aria-hidden />
                   Support email
@@ -70,7 +70,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
               <FieldError>{errors.supportEmail?.message}</FieldError>
             </div>
             <div>
-              <FieldLabel htmlFor="supportWhatsapp">
+              <FieldLabel htmlFor="supportWhatsapp" required>
                 <span className="inline-flex items-center gap-1.5">
                   <MessageCircle className="size-3.5" aria-hidden />
                   Support WhatsApp number
@@ -146,7 +146,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
               </div>
 
               <div className="sm:w-1/2 sm:pr-2">
-                <FieldLabel htmlFor="defaultCommissionPercent">
+                <FieldLabel htmlFor="defaultCommissionPercent" required>
                   <span className="inline-flex items-center gap-1.5">
                     <Percent className="size-3.5" aria-hidden />
                     Default commission
@@ -192,7 +192,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
             </div>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>
-                <FieldLabel htmlFor="payoutHoldDays">
+                <FieldLabel htmlFor="payoutHoldDays" required>
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="size-3.5" aria-hidden />
                     Hold period (days)
@@ -214,7 +214,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
                 </p>
               </div>
               <div>
-                <FieldLabel htmlFor="minPayoutRupees">
+                <FieldLabel htmlFor="minPayoutRupees" required>
                   <span className="inline-flex items-center gap-1.5">
                     <IndianRupee className="size-3.5" aria-hidden />
                     Minimum payout

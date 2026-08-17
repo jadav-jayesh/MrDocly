@@ -41,7 +41,7 @@ export function LoginForm() {
       ) : null}
 
       <div>
-        <FieldLabel htmlFor="email">Email</FieldLabel>
+        <FieldLabel htmlFor="email" required>Email</FieldLabel>
         <div className="relative">
           <Mail
             className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint"
@@ -61,7 +61,7 @@ export function LoginForm() {
       </div>
 
       <div>
-        <FieldLabel htmlFor="password">Password</FieldLabel>
+        <FieldLabel htmlFor="password" required>Password</FieldLabel>
         <div className="relative">
           <Lock
             className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint"

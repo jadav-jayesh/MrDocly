@@ -184,7 +184,7 @@ export function SettlePayoutButtons({
         }
       >
         <div>
-          <FieldLabel htmlFor="settle-value">{open === "failed" ? "What went wrong" : "Reference / UTR"}</FieldLabel>
+          <FieldLabel htmlFor="settle-value" required>{open === "failed" ? "What went wrong" : "Reference / UTR"}</FieldLabel>
           <Input
             id="settle-value"
             autoComplete="off"

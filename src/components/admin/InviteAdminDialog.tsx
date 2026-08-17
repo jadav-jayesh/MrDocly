@@ -104,12 +104,12 @@ export function InviteAdminDialog() {
         >
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
-              <FieldLabel htmlFor="invite-name">Full name</FieldLabel>
+              <FieldLabel htmlFor="invite-name" required>Full name</FieldLabel>
               <Input id="invite-name" autoComplete="off" {...register("name")} />
               <FieldError>{errors.name?.message}</FieldError>
             </div>
             <div>
-              <FieldLabel htmlFor="invite-email">Email</FieldLabel>
+              <FieldLabel htmlFor="invite-email" required>Email</FieldLabel>
               <Input id="invite-email" type="email" autoComplete="off" {...register("email")} />
               <FieldError>{errors.email?.message}</FieldError>
             </div>

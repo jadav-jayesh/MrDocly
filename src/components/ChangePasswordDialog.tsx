@@ -64,7 +64,7 @@ export function ChangePasswordDialog() {
       <DialogContent title="Change password" description="You'll stay signed in here — every other session gets signed out.">
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <FieldLabel htmlFor="currentPassword">Current password</FieldLabel>
+            <FieldLabel htmlFor="currentPassword" required>Current password</FieldLabel>
             <Input
               id="currentPassword"
               type="password"
@@ -75,7 +75,7 @@ export function ChangePasswordDialog() {
             <FieldError>{errors.currentPassword?.message}</FieldError>
           </div>
           <div>
-            <FieldLabel htmlFor="newPassword">New password</FieldLabel>
+            <FieldLabel htmlFor="newPassword" required>New password</FieldLabel>
             <Input
               id="newPassword"
               type="password"
@@ -86,7 +86,7 @@ export function ChangePasswordDialog() {
             <FieldError>{errors.newPassword?.message}</FieldError>
           </div>
           <div>
-            <FieldLabel htmlFor="confirmPassword">Confirm new password</FieldLabel>
+            <FieldLabel htmlFor="confirmPassword" required>Confirm new password</FieldLabel>
             <Input
               id="confirmPassword"
               type="password"

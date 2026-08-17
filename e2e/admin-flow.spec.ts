@@ -64,7 +64,10 @@ test.describe("admin console", () => {
   test("signs the admin in and lands on the overview", async ({ page }) => {
     await login(page);
     await expect(page.getByRole("heading", { name: /overview/i })).toBeVisible();
-    await expect(page.getByText("Pending Verification")).toBeVisible();
+    // A KPI that is always rendered, unlike the old "Pending Verification"
+    // stat — the needs-attention rows only appear when they have a non-zero
+    // count, so asserting one of those would pass or fail on seed data.
+    await expect(page.getByText("Ready to pay out")).toBeVisible();
 
     // A protected route survives a hard reload (DB-backed session).
     await page.reload();

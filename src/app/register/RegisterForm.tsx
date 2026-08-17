@@ -44,12 +44,12 @@ export function RegisterForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <FieldLabel htmlFor="name">Full name</FieldLabel>
+          <FieldLabel htmlFor="name" required>Full name</FieldLabel>
           <Input id="name" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} />
           <FieldError>{errors.name?.message}</FieldError>
         </div>
         <div>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email" required>Email</FieldLabel>
           <Input
             id="email"
             type="email"
@@ -63,7 +63,7 @@ export function RegisterForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldLabel htmlFor="password" required>Password</FieldLabel>
           <Input
             id="password"
             type="password"
@@ -74,7 +74,7 @@ export function RegisterForm() {
           <FieldError>{errors.password?.message}</FieldError>
         </div>
         <div>
-          <FieldLabel htmlFor="confirmPassword">Confirm password</FieldLabel>
+          <FieldLabel htmlFor="confirmPassword" required>Confirm password</FieldLabel>
           <Input
             id="confirmPassword"
             type="password"
@@ -88,7 +88,7 @@ export function RegisterForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <FieldLabel htmlFor="specialty">Specialty</FieldLabel>
+          <FieldLabel htmlFor="specialty" required>Specialty</FieldLabel>
           <Select id="specialty" aria-invalid={!!errors.specialty} {...register("specialty")}>
             <option value="">Choose one</option>
             {SPECIALTY_OPTIONS.map((s) => (
@@ -100,7 +100,7 @@ export function RegisterForm() {
           <FieldError>{errors.specialty?.message}</FieldError>
         </div>
         <div>
-          <FieldLabel htmlFor="qualification">Qualification</FieldLabel>
+          <FieldLabel htmlFor="qualification" required>Qualification</FieldLabel>
           <Input
             id="qualification"
             placeholder="MBBS, MD"
@@ -113,17 +113,17 @@ export function RegisterForm() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <FieldLabel htmlFor="registrationNumber">Registration No.</FieldLabel>
+          <FieldLabel htmlFor="registrationNumber" required>Registration No.</FieldLabel>
           <Input id="registrationNumber" aria-invalid={!!errors.registrationNumber} {...register("registrationNumber")} />
           <FieldError>{errors.registrationNumber?.message}</FieldError>
         </div>
         <div>
-          <FieldLabel htmlFor="city">City</FieldLabel>
+          <FieldLabel htmlFor="city" required>City</FieldLabel>
           <Input id="city" aria-invalid={!!errors.city} {...register("city")} />
           <FieldError>{errors.city?.message}</FieldError>
         </div>
         <div>
-          <FieldLabel htmlFor="yearsExperience">Years experience</FieldLabel>
+          <FieldLabel htmlFor="yearsExperience" required>Years experience</FieldLabel>
           <Input
             id="yearsExperience"
             type="number"
@@ -136,7 +136,7 @@ export function RegisterForm() {
       </div>
 
       <div>
-        <FieldLabel htmlFor="consultationFee">Consultation fee (₹)</FieldLabel>
+        <FieldLabel htmlFor="consultationFee" required>Consultation fee (₹)</FieldLabel>
         <Input
           id="consultationFee"
           type="number"

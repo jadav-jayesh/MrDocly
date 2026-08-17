@@ -123,7 +123,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <FieldLabel htmlFor="accountHolderName">Account holder name</FieldLabel>
+            <FieldLabel htmlFor="accountHolderName" required>Account holder name</FieldLabel>
             <Input
               id="accountHolderName"
               value={values.accountHolderName}
@@ -139,7 +139,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
           {method === "bank" ? (
             <>
               <div>
-                <FieldLabel htmlFor="accountNumber">Account number</FieldLabel>
+                <FieldLabel htmlFor="accountNumber" required>Account number</FieldLabel>
                 <Input
                   id="accountNumber"
                   inputMode="numeric"
@@ -150,7 +150,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
                 <FieldError>{errors.accountNumber}</FieldError>
               </div>
               <div>
-                <FieldLabel htmlFor="ifsc">IFSC</FieldLabel>
+                <FieldLabel htmlFor="ifsc" required>IFSC</FieldLabel>
                 <Input
                   id="ifsc"
                   placeholder="HDFC0001234"
@@ -164,7 +164,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
             </>
           ) : (
             <div className="sm:col-span-2">
-              <FieldLabel htmlFor="upiVpa">UPI ID</FieldLabel>
+              <FieldLabel htmlFor="upiVpa" required>UPI ID</FieldLabel>
               <Input
                 id="upiVpa"
                 placeholder="name@okhdfcbank"

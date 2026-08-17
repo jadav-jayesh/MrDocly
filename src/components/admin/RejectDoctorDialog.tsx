@@ -55,7 +55,7 @@ export function RejectDoctorDialog({ doctorId, doctorName }: { doctorId: string;
         description="This reason is shown to the doctor verbatim — be specific about what's missing or wrong so they can fix it and reapply."
       >
         <div>
-          <FieldLabel htmlFor="reject-reason">Rejection reason</FieldLabel>
+          <FieldLabel htmlFor="reject-reason" required>Rejection reason</FieldLabel>
           <Textarea
             id="reject-reason"
             rows={4}
