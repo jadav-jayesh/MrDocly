@@ -51,8 +51,10 @@ export function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-      <div className="flex items-start gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+      {/* min-w-0 + a flex basis: without it the action button holds its width
+          and squeezes the description into a two-word-per-line column. */}
+      <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
         <span className={`icon-plate size-9 shrink-0 ${plate}`}>
           <Icon className="size-[18px]" aria-hidden strokeWidth={2} />
         </span>
@@ -462,23 +464,30 @@ export function ProfileForm({
                         return (
                           <div key={index}>
                             <div className="flex flex-wrap items-center gap-2.5">
-                              {/* w-36 + tighter side padding — the default .field
-                                  padding left the AM/PM segment of the native
-                                  12-hour time picker clipped at the box edge. */}
-                              <Input
-                                type="time"
-                                className="w-36 px-2.5"
-                                aria-invalid={!!overlapError}
-                                disabled={!dayValue?.enabled}
-                                {...register(`availability.${day}.sessions.${index}.start`)}
-                              />
-                              <span className="text-ink-muted">to</span>
-                              <Input
-                                type="time"
-                                className="w-36 px-2.5"
-                                disabled={!dayValue?.enabled}
-                                {...register(`availability.${day}.sessions.${index}.end`)}
-                              />
+                              {/* One unit, so the range never breaks across
+                                  lines with a stranded "to". It fills the row
+                                  on a phone and returns to its natural width
+                                  from `sm` up.
+
+                                  px-2.5 — the default .field padding clipped
+                                  the AM/PM segment of the native 12-hour time
+                                  picker at the box edge. */}
+                              <div className="flex w-full min-w-0 items-center gap-2 max-[400px]:flex-col max-[400px]:items-stretch sm:w-auto">
+                                <Input
+                                  type="time"
+                                  className="w-full min-w-[6.5rem] px-2 sm:w-36 sm:px-2.5"
+                                  aria-invalid={!!overlapError}
+                                  disabled={!dayValue?.enabled}
+                                  {...register(`availability.${day}.sessions.${index}.start`)}
+                                />
+                                <span className="shrink-0 text-ink-muted max-[400px]:text-center">to</span>
+                                <Input
+                                  type="time"
+                                  className="w-full min-w-[6.5rem] px-2 sm:w-36 sm:px-2.5"
+                                  disabled={!dayValue?.enabled}
+                                  {...register(`availability.${day}.sessions.${index}.end`)}
+                                />
+                              </div>
                               <div className="flex items-center gap-1.5">
                                 <Input
                                   type="number"

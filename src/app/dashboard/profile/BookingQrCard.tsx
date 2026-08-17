@@ -79,7 +79,11 @@ export function BookingQrCard({
 
       <CardContent>
         {link ? (
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+            {/* Stacked below `sm`. Side by side, the text column was squeezed
+                to under 100px while the action buttons inside it can't shrink
+                past their labels, so "Download PNG" punched out through the
+                card and gave the whole page a horizontal scrollbar. */}
             <div ref={wrapRef} className="shrink-0 rounded-xl bg-white p-3 shadow-[var(--edge-light),var(--shadow-soft)]">
               <QRCodeSVG
                 value={link}
