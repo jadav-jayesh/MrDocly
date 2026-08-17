@@ -5,6 +5,12 @@ import { RegisterForm } from "./RegisterForm";
 
 export const metadata: Metadata = { title: "Create your doctor account — MrDocly" };
 
+// Matches /login: never statically cache the auth pages. A prerendered
+// /register got a 1-year cache-control, so after a redeploy a doctor's browser
+// served the stale HTML with dead JS chunk refs — the submit button silently
+// did nothing and no account was created. force-dynamic keeps it fresh.
+export const dynamic = "force-dynamic";
+
 export default function RegisterPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-bg px-6 py-12">
