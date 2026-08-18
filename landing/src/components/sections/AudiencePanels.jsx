@@ -30,7 +30,7 @@ export function AudiencePanels() {
                 <h3 className="font-display mt-3 text-[1.375rem] text-ink">{patients.heading}</h3>
                 <Checklist items={patients.items} />
                 <a
-                  href={whatsappLink(patients.cta.label)}
+                  href={whatsappLink()}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-whatsapp mt-7 rounded-xl"

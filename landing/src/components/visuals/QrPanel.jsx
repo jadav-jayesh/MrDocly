@@ -32,7 +32,7 @@ export function QrPanel() {
 
         <div className="mt-4 rounded-lg bg-white p-1">
           <QRCodeSVG
-            value={whatsappLink("Hi MrDocly, I'd like to book an appointment.")}
+            value={whatsappLink("Hi MrDocly 👋 Let's book my appointment!")}
             size={148}
             level="Q"
             fgColor="#0d1220"

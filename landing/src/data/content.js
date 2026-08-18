@@ -39,7 +39,7 @@ export const hero = {
   lede: "Patients simply message MrDocly on WhatsApp. Our AI agent assistant understands what they need, finds the right doctor, checks availability, and handles the booking — no app, no forms, no account.",
   primaryCta: {
     label: "Book on WhatsApp",
-    message: "Hi MrDocly, I'd like to book an appointment.",
+    message: "Hi MrDocly 👋 Let's book my appointment!",
   },
   secondaryCta: { label: "See how it works", href: "#how-it-works" },
   assurances: [
@@ -123,7 +123,7 @@ export const topDoctors = {
   allFilterLabel: "All Specialties",
   viewAllLabel: "View all doctors",
   bookMessage: (name, specialty) =>
-    `Hi MrDocly, I'd like to book an appointment with ${name} (${specialty}).`,
+    `Hi MrDocly 👋 Let's book my appointment with ${name} (${specialty})!`,
   assurance: {
     text: "All doctors are verified and experienced professionals. Your health is in safe hands.",
     linkLabel: "Know more about verification",
@@ -487,7 +487,7 @@ export const finalCta = {
   lede: "Simpler for patients. Smarter for clinics.",
   primaryCta: {
     label: "Book on WhatsApp Now",
-    message: "Hi MrDocly, I'd like to book an appointment.",
+    message: "Hi MrDocly 👋 Let's book my appointment!",
   },
   secondaryCta: { label: "For Doctors & Clinics", to: "/doctor" },
 };
