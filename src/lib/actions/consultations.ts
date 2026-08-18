@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireDoctor } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
+import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 import { getClientIp } from "@/lib/request-info";
 import { consultationSchema } from "@/lib/validation/consultation";
 import { requestPatientReview } from "@/lib/review-request";
@@ -63,6 +64,13 @@ export async function completeConsultationAction(
     }),
     db.appointment.update({ where: { id: appointmentId }, data: { status: "completed" } }),
   ]);
+
+  await recordAppointmentEvent({
+    appointmentId,
+    type: "completed",
+    actor: "doctor",
+    actorUserId: user.id,
+  });
 
   await logAudit({
     actorUserId: user.id,

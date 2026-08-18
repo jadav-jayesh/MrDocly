@@ -9,6 +9,7 @@ import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
 import { releasePaymentForReplacement } from "@/lib/payment-carryover";
 import { moveConsultationCredit } from "@/lib/data/earnings";
+import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 import { parseDoctorTag } from "@/lib/whatsapp-link";
 import { handleReviewRatingTap, findPendingReview, completePendingReview } from "@/lib/review-request";
 
@@ -522,6 +523,13 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
     throw err;
   }
 
+  await recordAppointmentEvent({
+    appointmentId: appointment.id,
+    type: "booked",
+    actor: "patient",
+    detail: { scheduledFor: appointment.scheduledFor, source: "whatsapp" },
+  });
+
   // The doctor's credit follows the payment onto the replacement row. A move,
   // not a second credit — same rupees, and the replacement is the row that
   // now has to reach "completed" before any of it becomes payable.
@@ -553,6 +561,13 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
     await db.appointment.update({
       where: { id: appointment.id },
       data: { paymentAmountPaise: amountPaise, phonepeOrderId: appointment.id, paymentInitiatedAt: new Date() },
+    });
+
+    await recordAppointmentEvent({
+      appointmentId: appointment.id,
+      type: "payment_requested",
+      actor: "system",
+      detail: { amountPaise },
     });
 
     const doctorName = normalizeDoctorName(doctor.user.name);
@@ -595,6 +610,13 @@ async function retryPaymentAfterInstantConfirm(appointmentId: string, doctor: { 
     await db.appointment.update({
       where: { id: appointmentId },
       data: { paymentStatus: "pending", paymentAmountPaise: amountPaise, phonepeOrderId: appointmentId, paymentInitiatedAt: new Date() },
+    });
+
+    await recordAppointmentEvent({
+      appointmentId,
+      type: "payment_requested",
+      actor: "system",
+      detail: { amountPaise, reason: "Retried after the first attempt failed" },
     });
 
     const doctorName = normalizeDoctorName(doctor.name);
@@ -698,6 +720,16 @@ async function handleRescheduleCompletion(patientPhone: string, data: Record<str
     throw err;
   }
 
+  // `appointment` still holds the pre-update row, which is the only place
+  // the OLD slot time exists — the transaction above overwrote
+  // `scheduledFor` in place. Read it here or it's gone for good.
+  await recordAppointmentEvent({
+    appointmentId: updated.id,
+    type: "rescheduled",
+    actor: "patient",
+    detail: { fromScheduledFor: appointment.scheduledFor, toScheduledFor: updated.scheduledFor },
+  });
+
   const doctorName = normalizeDoctorName(appointment.doctor.user.name);
   const whenLabel = updated.scheduledFor.toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit", hour12: true });
 
@@ -716,6 +748,13 @@ async function handleRescheduleCompletion(patientPhone: string, data: Record<str
       await db.appointment.update({
         where: { id: updated.id },
         data: { paymentStatus: "pending", paymentAmountPaise: amountPaise, phonepeOrderId: merchantOrderId, paymentInitiatedAt: new Date() },
+      });
+
+      await recordAppointmentEvent({
+        appointmentId: updated.id,
+        type: "payment_requested",
+        actor: "system",
+        detail: { amountPaise },
       });
 
       await sendWhatsAppCtaUrl(
