@@ -60,7 +60,7 @@ export async function confirmFlowBooking(appointmentId: string, replacedSlot?: {
       : "";
     await sendWhatsAppText(
       updated.patientPhone,
-      `Your appointment with ${doctorName} is confirmed for ${when}${replacedNote}. Your token number is #${tokenNumber}.`
+      `Your appointment with ${doctorName} is confirmed for ${when}${replacedNote}. Your token number is #${tokenNumber}.\n\nWe'll remind you 30 minutes before your appointment.`
     ).catch((err) => console.error("Failed to send booking confirmation text:", err));
   }
 
