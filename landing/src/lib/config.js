@@ -23,6 +23,6 @@ export const API_URL = import.meta.env.VITE_API_URL ?? "";
  * how the product's own "Book on WhatsApp" button works: the opening text is
  * what the bot uses to route the conversation.
  */
-export function whatsappLink(message = "Hi MrDocly, I'd like to book an appointment.") {
+export function whatsappLink(message = "Hi MrDocly 👋 Let's book my appointment!") {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }

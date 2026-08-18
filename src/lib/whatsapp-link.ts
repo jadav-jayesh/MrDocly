@@ -38,7 +38,11 @@ export function normalizeWaNumber(raw: string): string {
 }
 
 export function bookingMessage(doctorName: string, doctorId: string): string {
-  return `Hi MrDocly, I'd like to book an appointment with ${doctorName}. ${doctorTag(doctorId)}`;
+  // The friendly opener the patient sees when they scan the QR. The [ref:id]
+  // tag still travels along (parseDoctorTag recovers it) so the doctor stays
+  // preselected — the name is kept in the signature for callers/future copy.
+  void doctorName;
+  return `Hi MrDocly 👋 Let's book my appointment! ${doctorTag(doctorId)}`;
 }
 
 /**

@@ -42,10 +42,10 @@ describe("doctorTag / parseDoctorTag", () => {
 });
 
 describe("bookingMessage", () => {
-  it("leads with words a patient can read, not a bare id", () => {
+  it("leads with words a patient can read, then carries the doctor ref", () => {
     const message = bookingMessage("Dr. Chetan Shah", "doc-123");
     expect(message.startsWith("Hi MrDocly")).toBe(true);
-    expect(message).toContain("Dr. Chetan Shah");
+    expect(message).toContain("[ref:doc-123]");
   });
 });
 
