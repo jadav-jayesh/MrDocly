@@ -9,7 +9,7 @@ import {
   UserRound,
   Wallet,
   CalendarDays,
-  ScrollText,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/auth/roles";
@@ -25,14 +25,15 @@ const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard/profile", label: "Profile", icon: UserRound, matchAlso: "/dashboard/reviews" },
 ];
 
-// Doctor verification merged into Users, and appointments/consultations
-// merged into one Oversight tab (see Sidebar.tsx) — every admin section
-// fits without cramping mobile touch targets.
+// Mirrors the sidebar (see Sidebar.tsx). Payouts was missing entirely, which
+// left an admin unable to approve a payout account from a phone — the one
+// admin job most likely to be done away from a desk.
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/admin/users", label: "Users", icon: Users, matchAlso: "/admin/doctors" },
-  { href: "/admin/oversight", label: "Oversight", icon: CalendarDays },
-  { href: "/admin/audit-log", label: "Audit", icon: ScrollText },
+  { href: "/admin/users", label: "Doctors", icon: Users, matchAlso: "/admin/doctors" },
+  { href: "/admin/oversight", label: "Oversight", icon: CalendarDays, matchAlso: "/admin/audit-log" },
+  { href: "/admin/payouts", label: "Payouts", icon: Wallet },
+  { href: "/admin/settings", label: "Settings", icon: Settings, matchAlso: "/admin/profile" },
 ];
 
 const NAV_BY_ROLE: Record<Role, { ariaLabel: string; items: typeof DOCTOR_NAV_ITEMS }> = {
@@ -40,7 +41,7 @@ const NAV_BY_ROLE: Record<Role, { ariaLabel: string; items: typeof DOCTOR_NAV_IT
   admin: { ariaLabel: "Admin", items: ADMIN_NAV_ITEMS },
 };
 
-export function MobileNav({ role }: { role: Role }) {
+export function MobileNav({ role, badges = {} }: { role: Role; badges?: Record<string, number> }) {
   const pathname = usePathname();
   const { ariaLabel, items } = NAV_BY_ROLE[role];
 
@@ -65,8 +66,22 @@ export function MobileNav({ role }: { role: Role }) {
               active ? "text-brand" : "text-ink-muted",
             )}
           >
-            <item.icon className="size-5" aria-hidden strokeWidth={active ? 2.4 : 2} />
+            <span className="relative">
+              <item.icon className="size-5" aria-hidden strokeWidth={active ? 2.4 : 2} />
+              {/* A dot, not a number: the bar's five slots are ~78px wide on a
+                  small phone, and a count pill either clips the label or
+                  overlaps its neighbour. */}
+              {/* The dot is decoration; the count is announced as part of the
+                  link's own name, so it reads "Doctors, 2 waiting" rather
+                  than the dot's label landing in front of the label. */}
+              {(badges[item.href] ?? 0) > 0 ? (
+                <span aria-hidden className="absolute -right-1.5 -top-0.5 size-2 rounded-full bg-warning" />
+              ) : null}
+            </span>
             {item.label}
+            {(badges[item.href] ?? 0) > 0 ? (
+              <span className="sr-only">, {badges[item.href]} waiting</span>
+            ) : null}
           </Link>
         );
       })}

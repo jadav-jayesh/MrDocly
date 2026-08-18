@@ -10,6 +10,10 @@
 export const OVERSIGHT_TYPES = [
   { value: "appointments", label: "Appointments" },
   { value: "consultations", label: "Consultations" },
+  // The audit log was its own nav entry, which split one investigation across
+  // two places: this table says what happened to a booking, that one says who
+  // did it. Same question, so the same destination.
+  { value: "audit", label: "Audit log" },
 ] as const;
 
 export type OversightType = (typeof OVERSIGHT_TYPES)[number]["value"];
@@ -31,10 +35,14 @@ export const CONSULTATION_STATUS_FILTERS = [
 ] as const;
 
 export function resolveOversightType(raw: string | undefined): OversightType {
-  return raw === "consultations" ? "consultations" : "appointments";
+  return OVERSIGHT_TYPES.some((option) => option.value === raw)
+    ? (raw as OversightType)
+    : "appointments";
 }
 
 export function statusFiltersFor(type: OversightType) {
+  // Audit rows have no status — they filter by action, from a different list
+  // (AUDIT_ACTION_FILTERS) — so they never reach this.
   return type === "consultations" ? CONSULTATION_STATUS_FILTERS : APPOINTMENT_STATUS_FILTERS;
 }
 

@@ -1,14 +1,62 @@
 import type { Metadata } from "next";
+import { SlidersHorizontal, UserRound } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getPlatformSettings } from "@/lib/data/settings";
 import { getBusinessDisplayNumber } from "@/lib/whatsapp-api";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { SettingsForm } from "./SettingsForm";
+import { AdminAccountPanel } from "./AdminAccountPanel";
+
+const SETTINGS_TABS = [
+  { value: "platform", label: "Platform", icon: SlidersHorizontal },
+  { value: "account", label: "My account", icon: UserRound },
+] as const;
 
 export const metadata: Metadata = { title: "Settings — MrDocly Admin" };
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
-  await requireAdmin();
+/** Shared by both tabs, so the heading and switch don't get written twice. */
+function SettingsShell({ tab, children }: { tab: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-8xl space-y-5">
+      <div>
+        <h1 className="font-semibold text-[1.375rem] text-ink">Settings</h1>
+        <p className="text-[13.5px] text-ink-muted">
+          {tab === "account" ? "Your own admin account details." : "Platform-wide configuration."}
+        </p>
+      </div>
+
+      <SegmentedTabs
+        label="Settings section"
+        value={tab}
+        options={SETTINGS_TABS}
+        hrefFor={(next) => (next === "account" ? "/admin/settings?tab=account" : "/admin/settings")}
+      />
+
+      {children}
+    </div>
+  );
+}
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const admin = await requireAdmin();
+  const { tab: tabParam } = await searchParams;
+
+  // Returned early rather than branching inside one render: the platform tab
+  // needs a network call to Meta, and nobody opening their own account details
+  // should be waiting on it.
+  if (tabParam === "account") {
+    return (
+      <SettingsShell tab="account">
+        <AdminAccountPanel admin={{ name: admin.name, email: admin.email }} />
+      </SettingsShell>
+    );
+  }
+
   const [settings, detectedWhatsapp] = await Promise.all([
     getPlatformSettings(),
     // Null when Meta is unreachable — the form then just omits the hint
@@ -17,12 +65,7 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-8xl space-y-5">
-      <div>
-        <h1 className="font-semibold text-[1.375rem] text-ink">Settings</h1>
-        <p className="text-[13.5px] text-ink-muted">Platform-wide configuration.</p>
-      </div>
-
+    <SettingsShell tab="platform">
       <div>
         <SettingsForm
           defaultValues={{
@@ -37,6 +80,6 @@ export default async function SettingsPage() {
           detectedWhatsapp={detectedWhatsapp}
         />
       </div>
-    </div>
+    </SettingsShell>
   );
 }

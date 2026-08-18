@@ -151,7 +151,7 @@ export default async function AdminOverviewPage() {
         <Card>
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="text-[15px] font-semibold text-ink">Recent activity</h2>
-            <Link href="/admin/audit-log" className="text-[12.5px] font-semibold text-brand hover:underline">
+            <Link href="/admin/oversight?type=audit" className="text-[12.5px] font-semibold text-brand hover:underline">
               View all
             </Link>
           </div>

@@ -1,10 +1,11 @@
-import { CalendarDays, ClipboardList } from "lucide-react";
+import { CalendarDays, ClipboardList, ScrollText } from "lucide-react";
 import { OVERSIGHT_TYPES, type OversightType } from "@/lib/constants/oversight";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 
 const ICONS: Record<OversightType, typeof CalendarDays> = {
   appointments: CalendarDays,
   consultations: ClipboardList,
+  audit: ScrollText,
 };
 
 /**
