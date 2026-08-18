@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { sendWhatsAppText } from "@/lib/whatsapp-api";
 import { createPhonePeRefund, getPhonePeRefundStatus, isPhonePeConfigured } from "@/lib/phonepe";
 import { reverseConsultationCredit } from "@/lib/data/earnings";
+import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 
 const SWEEP_INTERVAL_MS = 30_000;
 
@@ -60,6 +61,13 @@ export async function initiateRefundIfPaid(appointment: NonNullable<AppointmentW
       },
     });
 
+    await recordAppointmentEvent({
+      appointmentId: appointment.id,
+      type: "refund_initiated",
+      actor: "system",
+      detail: { amountPaise: appointment.paymentAmountPaise },
+    });
+
     if (appointment.patientPhone) {
       const amountRupees = (appointment.paymentAmountPaise / 100).toFixed(0);
       await sendWhatsAppText(
@@ -84,6 +92,12 @@ export async function initiateRefundIfPaid(appointment: NonNullable<AppointmentW
         initiatedAt,
         completedAt: new Date(),
       },
+    });
+    await recordAppointmentEvent({
+      appointmentId: appointment.id,
+      type: "refund_failed",
+      actor: "system",
+      detail: { amountPaise: appointment.paymentAmountPaise, reason: failureReason },
     });
   }
 }
@@ -110,6 +124,12 @@ export async function retryRefund(appointmentId: string) {
   });
   await db.refundEvent.create({
     data: { appointmentId, amountPaise: appointment.paymentAmountPaise, status: "pending", phonepeRefundId: merchantRefundId, initiatedAt },
+  });
+  await recordAppointmentEvent({
+    appointmentId,
+    type: "refund_initiated",
+    actor: "admin",
+    detail: { amountPaise: appointment.paymentAmountPaise, reason: "Manual retry after a failed refund" },
   });
 }
 
@@ -140,6 +160,12 @@ async function runRefundStatusSweep() {
           // doctor: voids the credit if it hasn't been paid out yet, adds a
           // negative clawback against the next payout if it has.
           await reverseConsultationCredit(appointment.id);
+          await recordAppointmentEvent({
+            appointmentId: appointment.id,
+            type: "refund_completed",
+            actor: "system",
+            detail: { amountPaise: appointment.refundAmountPaise },
+          });
           if (appointment.patientPhone) {
             const amountRupees = (appointment.refundAmountPaise! / 100).toFixed(0);
             await sendWhatsAppText(
@@ -157,6 +183,12 @@ async function runRefundStatusSweep() {
           await db.refundEvent.updateMany({
             where: { phonepeRefundId: appointment.phonepeRefundId!, status: "pending" },
             data: { status: "failed", failureReason: "PhonePe reported the refund as failed", completedAt: new Date() },
+          });
+          await recordAppointmentEvent({
+            appointmentId: appointment.id,
+            type: "refund_failed",
+            actor: "system",
+            detail: { amountPaise: appointment.refundAmountPaise, reason: "PhonePe reported the refund as failed" },
           });
         }
         // Deliberately no WhatsApp text here — needs a human (admin retry) to resolve first.

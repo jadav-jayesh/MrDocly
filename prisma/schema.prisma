@@ -250,6 +250,7 @@ model Appointment {
 
   consultation Consultation?
   refundEvents RefundEvent[]
+  events       AppointmentEvent[]
   /// What this appointment earned the doctor. At most one — see EarningEntry.
   earningEntry EarningEntry?
 
@@ -276,6 +277,47 @@ model RefundEvent {
   createdAt       DateTime    @default(now())
 
   @@index([appointmentId])
+}
+
+/// Append-only history of everything that happened to one appointment —
+/// booked, moved, paid, cancelled, refunded, seen.
+///
+/// Exists because Appointment holds only CURRENT state. A reschedule
+/// overwrites `scheduledFor` in place, so without a row here the previous
+/// time is gone the instant the patient picks a new one, and "this patient
+/// has moved their slot three times" is unanswerable. Same reasoning that
+/// gives RefundEvent its own table alongside Appointment's refund* fields.
+///
+/// Not merged into AuditLog, which is keyed on `actorUserId`: patients have
+/// no User row at all (they live entirely on WhatsApp), so the actor for
+/// most of these events cannot be expressed there.
+///
+/// Never updated, never deleted, and written best-effort — recording
+/// history must never be the reason a booking or a payment fails. See
+/// recordAppointmentEvent in src/lib/data/appointment-events.ts.
+model AppointmentEvent {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  /// One of APPOINTMENT_EVENT_TYPES in src/lib/appointment-events.ts — a
+  /// string, not a Prisma enum, for the SQLite/Postgres swap-safety this
+  /// schema keeps everywhere else.
+  type String
+
+  /// "patient" | "doctor" | "admin" | "system". `actorUserId` is set only
+  /// for doctor/admin — the two actors who actually have logins.
+  actor       String
+  actorUserId String?
+
+  /// JSON; shape depends on `type`. Reschedules carry
+  /// { fromScheduledFor, toScheduledFor }, money events { amountPaise },
+  /// failures { reason }.
+  detailJson String @default("{}")
+
+  createdAt DateTime @default(now())
+
+  @@index([appointmentId, createdAt])
 }
 
 /// Meta's Cloud API redelivers a webhook if we don't ack fast enough.

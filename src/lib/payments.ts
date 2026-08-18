@@ -5,6 +5,7 @@ import { getPhonePeOrderStatus, isPhonePeConfigured } from "@/lib/phonepe";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { commissionPaise, resolveCommission } from "@/lib/commission";
 import { creditConsultation } from "@/lib/data/earnings";
+import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 
 /**
  * Only reached if the settings row somehow doesn't exist yet — every read
@@ -73,6 +74,15 @@ export async function applyPhonePeResult(appointment: PendingAppointment, result
     });
     if (count === 0) return false; // already resolved by the other path
 
+    // Past the guard, so exactly once per payment — same placement rule as
+    // creditConsultation below.
+    await recordAppointmentEvent({
+      appointmentId: appointment.id,
+      type: "payment_completed",
+      actor: "patient",
+      detail: { amountPaise },
+    });
+
     // Past the guard above, so this runs once per payment even when the
     // webhook and the polling sweep observe the same result together. What
     // the doctor is owed for this visit, on hold until it clears.
@@ -100,6 +110,21 @@ export async function applyPhonePeResult(appointment: PendingAppointment, result
       data: { paymentStatus: "failed", ...(isHeldFlowBooking ? { status: "cancelled" } : {}) },
     });
     if (count === 0) return false;
+
+    await recordAppointmentEvent({
+      appointmentId: appointment.id,
+      type: "payment_failed",
+      actor: "patient",
+      detail: { amountPaise: appointment.paymentAmountPaise },
+    });
+    if (isHeldFlowBooking) {
+      await recordAppointmentEvent({
+        appointmentId: appointment.id,
+        type: "cancelled",
+        actor: "system",
+        detail: { reason: "Payment wasn't completed, so the held slot was released." },
+      });
+    }
 
     if (appointment.patientPhone) {
       if (isHeldFlowBooking) {
@@ -144,6 +169,14 @@ async function runPaymentStatusSweep() {
           where: { id: appointment.id, paymentStatus: "pending" },
           data: { status: "cancelled", paymentStatus: "failed" },
         });
+        if (count > 0) {
+          await recordAppointmentEvent({
+            appointmentId: appointment.id,
+            type: "hold_expired",
+            actor: "system",
+            detail: { amountPaise: appointment.paymentAmountPaise },
+          });
+        }
         if (count > 0 && appointment.patientPhone) {
           await sendWhatsAppButtons(
             appointment.patientPhone,

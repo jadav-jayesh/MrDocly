@@ -8,7 +8,8 @@ import { changePasswordSchema, type ChangePasswordInput } from "@/lib/validation
 import { changePasswordAction } from "@/lib/actions/auth";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { Input, FieldLabel, FieldError } from "@/components/ui/Field";
+import { FieldLabel, FieldError } from "@/components/ui/Field";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useToast } from "@/components/ui/Toast";
 
 export function ChangePasswordDialog() {
@@ -65,9 +66,8 @@ export function ChangePasswordDialog() {
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
             <FieldLabel htmlFor="currentPassword" required>Current password</FieldLabel>
-            <Input
+            <PasswordInput
               id="currentPassword"
-              type="password"
               autoComplete="current-password"
               aria-invalid={!!errors.currentPassword}
               {...register("currentPassword")}
@@ -76,9 +76,8 @@ export function ChangePasswordDialog() {
           </div>
           <div>
             <FieldLabel htmlFor="newPassword" required>New password</FieldLabel>
-            <Input
+            <PasswordInput
               id="newPassword"
-              type="password"
               autoComplete="new-password"
               aria-invalid={!!errors.newPassword}
               {...register("newPassword")}
@@ -87,9 +86,8 @@ export function ChangePasswordDialog() {
           </div>
           <div>
             <FieldLabel htmlFor="confirmPassword" required>Confirm new password</FieldLabel>
-            <Input
+            <PasswordInput
               id="confirmPassword"
-              type="password"
               autoComplete="new-password"
               aria-invalid={!!errors.confirmPassword}
               {...register("confirmPassword")}

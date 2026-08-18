@@ -2,15 +2,23 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, MessageCircle, QrCode, Percent, Clock, IndianRupee } from "lucide-react";
+import { Mail, MessageCircle, QrCode, Percent, Clock, IndianRupee, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { platformSettingsSchema, type PlatformSettingsInput } from "@/lib/validation/settings";
 import { updatePlatformSettingsAction } from "@/lib/actions/settings";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, FieldLabel, FieldError } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { isSameWaNumber } from "@/lib/whatsapp-link";
 
-export function SettingsForm({ defaultValues }: { defaultValues: PlatformSettingsInput }) {
+export function SettingsForm({
+  defaultValues,
+  detectedWhatsapp,
+}: {
+  defaultValues: PlatformSettingsInput;
+  /** What Meta reports for WHATSAPP_PHONE_NUMBER_ID; null if it couldn't be read. */
+  detectedWhatsapp: string | null;
+}) {
   const { push } = useToast();
   const {
     register,
@@ -24,6 +32,19 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
   // The rate field stays visible but inert while commission is switched off —
   // the admin needs to see what rate is waiting to resume, not lose it.
   const commissionEnabled = watch("commissionEnabled");
+
+  // Compared against what's in the box right now, not what was last saved, so
+  // the admin sees the verdict while typing instead of after a failed submit.
+  // Three states, not two: an empty field is unconfigured, and calling that a
+  // match would be a green tick on a booking number nobody has set.
+  const bookingWhatsapp = watch("bookingWhatsapp");
+  const bookingNumberStatus = !detectedWhatsapp
+    ? "unknown"
+    : !bookingWhatsapp?.trim()
+      ? "unset"
+      : isSameWaNumber(bookingWhatsapp, detectedWhatsapp)
+        ? "match"
+        : "mismatch";
 
   const onSubmit = handleSubmit(async (data) => {
     const result = await updatePlatformSettingsAction(data);
@@ -104,6 +125,32 @@ export function SettingsForm({ defaultValues }: { defaultValues: PlatformSetting
                 The number behind your WhatsApp Business account — what patients message to book. Every
                 doctor&apos;s booking QR code encodes this, so getting it wrong means reprinting them.
               </p>
+
+              {/* Read live from Meta rather than described in prose. An admin
+                  has no other way to see which number WHATSAPP_PHONE_NUMBER_ID
+                  actually belongs to — the id is opaque — so without this the
+                  only way to find out is to print a QR and watch bookings
+                  fail to arrive. Absent entirely when Meta can't be reached:
+                  silence is honest, a guess is not. */}
+              {bookingNumberStatus === "mismatch" ? (
+                <p className="mt-2 flex gap-2 rounded-xl border border-danger/20 bg-danger-soft px-3 py-2 text-[12.5px] leading-relaxed text-danger">
+                  <AlertTriangle aria-hidden className="mt-px size-4 shrink-0" />
+                  <span>
+                    This doesn&apos;t match your WhatsApp Business account, which Meta reports as{" "}
+                    <strong className="font-semibold">{detectedWhatsapp}</strong>. Patients scanning a
+                    doctor&apos;s QR reach nobody.
+                  </span>
+                </p>
+              ) : bookingNumberStatus === "match" ? (
+                <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-success">
+                  <CheckCircle2 aria-hidden className="size-3.5 shrink-0" />
+                  Matches your WhatsApp Business account.
+                </p>
+              ) : bookingNumberStatus === "unset" ? (
+                <p className="mt-2 text-[12.5px] text-ink-muted">
+                  Your WhatsApp Business account is <strong className="font-semibold text-ink">{detectedWhatsapp}</strong>.
+                </p>
+              ) : null}
             </div>
           </CardContent>
         </Card>

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { initiateRefundIfPaid } from "@/lib/refunds";
+import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 
 /**
  * What a replacement appointment inherits from the one it replaces, when the
@@ -76,6 +77,20 @@ export async function releasePaymentForReplacement(
             commissionAmountPaise: null,
           }
         : {}),
+    },
+  });
+
+  // The patient sees this as "moving" their appointment, but structurally it
+  // is a cancellation plus a fresh row — so say so on the old one's timeline,
+  // or it reads as an unexplained cancellation with no successor.
+  await recordAppointmentEvent({
+    appointmentId: existing.id,
+    type: "cancelled",
+    actor: "patient",
+    detail: {
+      reason: carried
+        ? "Replaced by a new booking; the payment moved across to it."
+        : "Replaced by a new booking.",
     },
   });
 

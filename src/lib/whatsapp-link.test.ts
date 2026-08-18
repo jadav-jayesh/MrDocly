@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isSameWaNumber,
   bookingDeepLink,
   bookingMessage,
   doctorTag,
@@ -71,5 +72,36 @@ describe("bookingDeepLink", () => {
     expect(bookingDeepLink({ bookingWhatsapp: "", ...doctor })).toBeNull();
     expect(bookingDeepLink({ bookingWhatsapp: "+91", ...doctor })).toBeNull();
     expect(bookingDeepLink({ bookingWhatsapp: "not a number", ...doctor })).toBeNull();
+  });
+});
+
+describe("isSameWaNumber", () => {
+  it("ignores the punctuation admins actually type", () => {
+    expect(isSameWaNumber("+91 75740 64208", "917574064208")).toBe(true);
+    expect(isSameWaNumber("+91-75740-64208", "+91 75740 64208")).toBe(true);
+    expect(isSameWaNumber("  917574064208  ", "917574064208")).toBe(true);
+  });
+
+  it("treats a national-format number as the same line", () => {
+    // "0" trunk prefix in place of the country code — the same phone, and
+    // rejecting it would send an admin hunting a bug that isn't there.
+    expect(isSameWaNumber("07574064208", "+91 75740 64208")).toBe(true);
+  });
+
+  it("rejects a genuinely different number", () => {
+    expect(isSameWaNumber("+91 98765 43210", "+91 75740 64208")).toBe(false);
+  });
+
+  it("refuses to match on too few digits, either side", () => {
+    // Without the floor, any two numbers sharing a short tail would pass.
+    expect(isSameWaNumber("4208", "917574064208")).toBe(false);
+    expect(isSameWaNumber("917574064208", "4208")).toBe(false);
+    expect(isSameWaNumber("", "917574064208")).toBe(false);
+  });
+
+  it("is order-independent", () => {
+    expect(isSameWaNumber("07574064208", "917574064208")).toBe(
+      isSameWaNumber("917574064208", "07574064208"),
+    );
   });
 });

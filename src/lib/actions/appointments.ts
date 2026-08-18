@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireDoctor } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
+import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 import { initiateRefundIfPaid } from "@/lib/refunds";
 import { getClientIp } from "@/lib/request-info";
 import type { ActionResult } from "@/lib/actions/types";
@@ -42,6 +43,13 @@ export async function startConsultationAction(appointmentId: string): Promise<Ac
     }),
   ]);
 
+  await recordAppointmentEvent({
+    appointmentId,
+    type: "consultation_started",
+    actor: "doctor",
+    actorUserId: user.id,
+  });
+
   await logAudit({
     actorUserId: user.id,
     action: "consultation.start",
@@ -75,6 +83,13 @@ export async function cancelAppointmentAction(appointmentId: string): Promise<Ac
   });
   if (withDoctor) await initiateRefundIfPaid(withDoctor);
 
+  await recordAppointmentEvent({
+    appointmentId,
+    type: "cancelled",
+    actor: "doctor",
+    actorUserId: user.id,
+  });
+
   await logAudit({
     actorUserId: user.id,
     action: "appointment.cancel",
@@ -107,6 +122,16 @@ export async function presentPatientAction(appointmentId: string): Promise<Actio
     : new Date();
 
   await db.appointment.update({ where: { id: appointmentId }, data: { scheduledFor: newTime } });
+  // Recorded because this rewrites `scheduledFor` — without a row here the
+  // patient's history shows a slot time that silently differs from the one
+  // they were told, with nothing to explain it.
+  await recordAppointmentEvent({
+    appointmentId,
+    type: "queue_reordered",
+    actor: "doctor",
+    actorUserId: user.id,
+    detail: { fromScheduledFor: appointment.scheduledFor, toScheduledFor: newTime, reason: "presented" },
+  });
   await logAudit({
     actorUserId: user.id,
     action: "queue.present",
@@ -133,6 +158,13 @@ export async function skipPatientAction(appointmentId: string): Promise<ActionRe
   const newTime = latest ? new Date(latest.scheduledFor.getTime() + 60_000) : new Date();
 
   await db.appointment.update({ where: { id: appointmentId }, data: { scheduledFor: newTime } });
+  await recordAppointmentEvent({
+    appointmentId,
+    type: "queue_reordered",
+    actor: "doctor",
+    actorUserId: user.id,
+    detail: { fromScheduledFor: appointment.scheduledFor, toScheduledFor: newTime, reason: "skipped" },
+  });
   await logAudit({
     actorUserId: user.id,
     action: "queue.skip",

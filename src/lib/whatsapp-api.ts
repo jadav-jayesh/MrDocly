@@ -212,3 +212,45 @@ export function verifyWebhookSignature(rawBody: string, signatureHeader: string 
   const b = Buffer.from(signatureHeader);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+/**
+ * The number patients actually see when this app messages them — read from
+ * Meta rather than trusted from config.
+ *
+ * `WHATSAPP_PHONE_NUMBER_ID` is an opaque id; nothing about it reveals which
+ * number it belongs to. So the platform had two independent sources of truth
+ * for "our booking number" — this id (where the bot listens) and
+ * PlatformSettings.bookingWhatsapp (what every printed QR points at) — with
+ * nothing comparing them. They diverged, every doctor's QR opened a chat with
+ * a stranger, and the only symptom was patients who never arrived.
+ *
+ * Returns null on ANY failure — network, expired token, revoked permission.
+ * Callers must treat null as "couldn't check", never as "mismatch": Meta
+ * being unreachable is not evidence that a number is wrong, and blocking an
+ * admin's unrelated settings edit on Meta's uptime would be a worse bug than
+ * the one this prevents.
+ */
+export async function getBusinessDisplayNumber(): Promise<string | null> {
+  if (!env.WHATSAPP_PHONE_NUMBER_ID || !env.WHATSAPP_ACCESS_TOKEN) return null;
+
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${GRAPH_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number`,
+      {
+        headers: { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` },
+        // The admin is waiting on a form submit; a hung Meta must not hold it.
+        signal: AbortSignal.timeout(5000),
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) {
+      console.error(`Failed to read WhatsApp display number (${res.status}):`, await res.text().catch(() => ""));
+      return null;
+    }
+    const body = (await res.json()) as { display_phone_number?: string };
+    return body.display_phone_number ?? null;
+  } catch (err) {
+    console.error("Failed to read WhatsApp display number:", err);
+    return null;
+  }
+}

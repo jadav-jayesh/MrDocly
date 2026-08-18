@@ -52,6 +52,10 @@ export function Hero() {
 
               <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
                 <a
+                  // Marks this as the page's primary CTA. MobileCtaBar watches
+                  // for it and keeps the sticky bottom bar hidden while it is
+                  // on screen, so the same button never appears twice.
+                  data-primary-cta
                   href={whatsappLink(hero.primaryCta.message)}
                   target="_blank"
                   rel="noopener noreferrer"

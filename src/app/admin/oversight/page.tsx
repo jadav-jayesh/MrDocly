@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalendarDays, ClipboardList } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getAppointments, getConsultations, OVERSIGHT_PAGE_SIZE } from "@/lib/data/oversight";
@@ -33,7 +34,11 @@ const APPOINTMENT_COLUMNS: TableColumn<AppointmentRow>[] = [
     key: "patient",
     header: "Patient",
     cellClassName: "text-ink-soft",
-    render: (appt) => appt.patientName,
+    render: (appt) => (
+      <Link href={`/admin/oversight/${appt.id}`} className="font-medium text-brand hover:underline">
+        {appt.patientName}
+      </Link>
+    ),
   },
   {
     key: "scheduled",
