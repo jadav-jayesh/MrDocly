@@ -16,7 +16,7 @@ import type { Role } from "@/lib/auth/roles";
 
 const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/patients", label: "Patients", icon: Users },
+  { href: "/dashboard/patients", label: "Appointments", icon: Users },
   { href: "/dashboard/queue", label: "Queue", icon: ListOrdered },
   { href: "/dashboard/consultations", label: "History", icon: History },
   { href: "/dashboard/profile", label: "Profile", icon: UserRound },

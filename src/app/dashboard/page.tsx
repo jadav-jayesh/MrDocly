@@ -41,8 +41,8 @@ const QUICK_ACTIONS = [
   },
   {
     href: "/dashboard/patients",
-    label: "Today's Patients",
-    description: "Everyone booked today",
+    label: "Appointments",
+    description: "Today, upcoming & past",
     icon: Users,
     plate: "icon-plate-accent",
   },
@@ -62,12 +62,17 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
+function isToday(value: Date): boolean {
+  const now = new Date();
+  return new Date(value).toDateString() === now.toDateString();
+}
+
 export default async function DashboardPage() {
   const user = await requireDoctor();
   const today = new Date();
   const [stats, upcoming] = await Promise.all([
     getDashboardStats(user.doctorId, today),
-    getUpcomingAppointments(user.doctorId, today),
+    getUpcomingAppointments(user.doctorId),
   ]);
 
   return (
@@ -193,8 +198,14 @@ export default async function DashboardPage() {
         </Card>
 
         <Card>
-          <div className="border-b border-border px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
             <h2 className="text-[15px] font-semibold text-ink">Upcoming appointments</h2>
+            <Link
+              href="/dashboard/patients?range=upcoming"
+              className="text-[12.5px] font-medium text-brand hover:underline"
+            >
+              View all
+            </Link>
           </div>
           <CardContent className="p-0">
             {upcoming.length === 0 ? (
@@ -202,7 +213,7 @@ export default async function DashboardPage() {
                 <span className="icon-plate icon-plate-brand size-11">
                   <CalendarClock className="size-5" aria-hidden strokeWidth={2} />
                 </span>
-                <p className="text-[13.5px] text-ink-muted">Nothing scheduled for the rest of today.</p>
+                <p className="text-[13.5px] text-ink-muted">Nothing scheduled from here on.</p>
               </div>
             ) : (
               <ul className="divide-y divide-border">
@@ -215,8 +226,12 @@ export default async function DashboardPage() {
                       <p className="truncate text-[13.5px] font-medium text-ink">{appt.patientName}</p>
                       <p className="truncate text-[12px] text-ink-muted">{appt.chiefComplaint ?? "—"}</p>
                     </div>
+                    {/* The day is shown for anything that is not today — this
+                        list now runs past midnight, so a bare time would read
+                        as "in the next few hours" when it is next Tuesday. */}
                     <p className="shrink-0 text-[12.5px] tabular-nums text-ink-soft">
-                      {new Date(appt.scheduledFor).toLocaleTimeString("en-IN", {
+                      {new Date(appt.scheduledFor).toLocaleString("en-IN", {
+                        ...(isToday(appt.scheduledFor) ? {} : { day: "numeric", month: "short" }),
                         hour: "numeric",
                         minute: "2-digit",
                       })}

@@ -1,4 +1,4 @@
-// Shared with the "Today's Patients" filter <select> (a Client Component),
+// Shared with the Appointments page's status <select> (a Client Component),
 // so this can't live in `src/lib/data/patients.ts` — that module imports
 // "server-only" and pulls Prisma into any bundle that imports anything from
 // it at all, even a plain constant.

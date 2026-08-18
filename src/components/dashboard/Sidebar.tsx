@@ -30,7 +30,7 @@ import type { Role } from "@/lib/auth/roles";
 // two different names reads as two places.
 const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/patients", label: "Today's Patients", icon: Users },
+  { href: "/dashboard/patients", label: "Appointments", icon: Users },
   { href: "/dashboard/queue", label: "Current Queue", icon: ListOrdered },
   { href: "/dashboard/consultations", label: "Consultation History", icon: History },
   { href: "/dashboard/reviews", label: "Patient Reviews", icon: Star },

@@ -10,7 +10,7 @@ Method: route/action/model inventory, caller graph for every `src/lib` module,
 | --- | --- |
 | Auth | Argon2id, DB-backed revocable sessions, per-IP + per-email rate limit, role guards on every page/action, audit log |
 | Admin | Doctor verification, users, oversight, per-doctor commission, platform settings, payouts, audit log |
-| Doctor panel | Queue, patients, consultations (SOAP + prescription), reviews, earnings, profile + photo upload, booking QR, PWA/offline |
+| Doctor panel | Queue, date-ranged appointments (past/upcoming), walk-in registration, consultations (SOAP + prescription), reviews, earnings, profile + photo upload, booking QR, PWA/offline |
 | WhatsApp | Cloud API webhook, encrypted Flow data endpoint, slot engine, booking confirmation, reminders sweep, post-visit review request |
 | Payments | PhonePe checkout v2, webhook + polling, commission snapshot on capture, refund on cancel + status sweep, carry-over |
 | Payouts | Ledger (`EarningEntry`), payout account + admin review, manual payout create/mark-paid/mark-failed, doctor earnings UI (plan phases 0–6) |
@@ -20,55 +20,70 @@ Health: unit tests green; no TODO/FIXME debt markers in `src`.
 
 ## 2. Pending — P0, blocks going live
 
-### 2.0 The doctor cannot see any booking that is not today
-The single biggest functional hole. Every doctor-facing query is hard-scoped to
-the current day, so a patient who books for tomorrow is invisible until tomorrow
-morning, and a past booking is only visible if it produced a completed
-consultation.
+### 2.0 The doctor cannot see any booking that is not today — DONE (2026-08-18)
 
-| Surface | Query | Scope today |
-| --- | --- | --- |
-| `/dashboard` | `getDashboardStats` / `getUpcomingAppointments` (`src/lib/data/dashboard.ts`) | `getDayRange(date)` with `date = new Date()` — today only |
-| `/dashboard/queue` | `getQueue` (`src/lib/data/queue.ts:6`) | `getDayRange()`, no date argument at all |
-| `/dashboard/patients` | `getTodaysPatients` (`src/lib/data/patients.ts:9`) | `getDayRange()`, no date argument at all |
-| `/dashboard/consultations` | inline query in `page.tsx:32` | past only, and only `Consultation` rows with `status: "completed"` |
+Was: every doctor-facing query was hard-scoped to the current day
+(`getDayRange()` in `data/queue.ts`, `data/patients.ts`, `data/dashboard.ts`),
+so a booking for tomorrow appeared on no screen until tomorrow, and a past
+booking was only visible if it had produced a completed consultation.
 
-Consequences:
-- **No future view anywhere.** A booking for tomorrow — the WhatsApp Flow books
-  future slots freely, `src/lib/slots.ts` offers them — appears on no screen.
-  The doctor cannot plan a day, cannot see how full next week is, and cannot
-  spot a booking to cancel before the patient travels.
-- **Past appointments that never became a consultation vanish.** Cancelled,
-  refunded, or completed-without-notes bookings appear in no list, because
-  `/dashboard/consultations` reads the `Consultation` table, not `Appointment`.
-- The only complete view is `/dashboard/patients/[id]`, via
-  `getPatientHistory` — reachable only if the doctor already found that patient
-  in a today-scoped list.
+Shipped:
+- `src/lib/appointment-range.ts` — pure preset/bounds/sort helpers
+  (today, tomorrow, next 7 days, today & later, before today, all dates) plus
+  `isFutureDay`, with unit tests in `appointment-range.test.ts`.
+- `getTodaysPatients` → `getDoctorAppointments({ doctorId, status, range, from,
+  to, page, q })` in `src/lib/data/patients.ts` — date-ranged, paginated,
+  searchable by patient name or phone. Explicit `from`/`to` beat the preset.
+- `/dashboard/patients` is now **Appointments**: preset + custom date range,
+  status filter, debounced search, pager, count — all reusing the admin
+  console's existing filter components. Sidebar/mobile nav relabelled.
+- `getUpcomingAppointments` is no longer day-scoped; the dashboard's Upcoming
+  card runs past midnight, dates anything that is not today, and links to
+  `?range=upcoming`.
+- Guard added with the new visibility: `startConsultationAction` refuses an
+  appointment on a later calendar day (and the button is hidden for those
+  rows) — starting tomorrow's visit today would corrupt tomorrow's queue.
+- `prisma/seed.ts` seeds one booking tomorrow and one cancelled booking last
+  week, so the future and past views are populated on a fresh install.
+- `e2e/doctor-appointments.spec.ts` covers all four: default-today, tomorrow,
+  past-cancelled (invisible to consultation history by definition), and
+  phone search across all dates.
 
-Fix (all pieces already exist elsewhere in the repo — this is wiring, not new
-infrastructure):
-1. Generalise `getTodaysPatients` into a date-ranged, paginated
-   `getDoctorAppointments(doctorId, { from, to, status, page, q })`, modelled on
-   the admin's `getAppointments` (`src/lib/data/oversight.ts:7`) but scoped by
-   `doctorId`. Reuse `dateRangeBounds` (`src/lib/date-range.ts`, already unit
-   tested) for the `scheduledFor` bounds — note it is written for `createdAt`
-   filters, so pass the bounds explicitly rather than assuming the field.
-2. Rename `/dashboard/patients` to **Appointments**, defaulting to today, with
-   Today / Tomorrow / This week / Past presets plus a custom range. Reuse
-   `DateRangeFilter`, `StatusFilterSelect`, `DebouncedSearchInput` and `Pager` —
-   all already built for the admin console.
-3. Add an **Upcoming** block to `/dashboard`: next N appointments with
-   `scheduledFor > end of today`, status confirmed/requested/payment_pending.
-   `getUpcomingAppointments` already takes a `date` — it needs a range, not a day.
-4. Point `/dashboard/consultations` at `Appointment` (left-joining
-   `consultation`) so cancelled and note-less past visits stop disappearing, or
-   keep it as-is and let the new Appointments view own "past" — decide one, do
-   not ship both half-done.
-5. Leave `/dashboard/queue` day-scoped. A queue is a today concept; the fix is
-   that the other screens stop pretending to be one.
+Left as-is on purpose: `/dashboard/queue` stays day-scoped — a queue is a
+today concept. `/dashboard/consultations` also stays as the notes archive; the
+Appointments view owns "every past booking", including ones with no notes.
 
-Verify: seed an appointment for tomorrow and a cancelled one from last week,
-then assert both are reachable from `/dashboard` without knowing the patient.
+### 2.0b Walk-in patients had nowhere to go — DONE (2026-08-18)
+
+Every appointment row came from the WhatsApp Flow, so a patient who turned up
+at the clinic without booking existed nowhere: no token, no queue entry, and
+no consultation record afterwards.
+
+Shipped:
+- `walkInSchema` (`src/lib/validation/appointments.ts`) and `addWalkInAction`
+  (`src/lib/actions/appointments.ts`): creates a `confirmed` appointment at the
+  current time, `source: "walkin"`, doctor's `consultationFee` stamped on it,
+  token = chronological rank among today's live appointments (the same rule
+  `confirmFlowBooking` uses).
+- Not capacity-checked against availability sessions, deliberately — the
+  patient is standing in the room and the doctor decides whether to see them.
+- Phone is required and stored digits-only, matching what the WhatsApp webhook
+  writes, so a walk-in today and a WhatsApp booking next month resolve to ONE
+  patient history.
+- `WalkInDialog` (`src/components/dashboard/WalkInDialog.tsx`), triggered from
+  both the Queue and the Appointments page. Rows carry a "Walk-in" tag.
+- Unit tests in `src/lib/actions/appointments.test.ts`, e2e in
+  `e2e/doctor-walkin.spec.ts`.
+
+**Cash is not run through the earnings ledger** — no `EarningEntry`, no
+commission — because that ledger means "money MrDocly actually handled", and a
+payout must never be computed from rupees the platform never received. Two
+consequences to decide on later, neither shipped:
+- The doctor's Earnings page shows platform-collected revenue only, so a
+  clinic with many walk-ins sees a number well below its real takings. If that
+  is confusing, the fix is a separate cash-visits count, not a ledger row.
+- If the commercial deal expects commission on walk-ins, that needs an
+  invoice-the-doctor flow that does not exist anywhere yet (related: P1.8).
 
 ### 2.1 SQLite is still the production datasource
 `prisma/schema.prisma` is `provider = "sqlite"`; `deploy/DEPLOY.md` runs the
@@ -163,8 +178,7 @@ settlement before payouts run for real. Not a code task — a blocker regardless
 
 ## 5. Suggested order
 
-1. P0.0 future/past appointment visibility — the doctor cannot run a practice
-   without it, and every piece needed is already built for the admin console.
+1. ~~P0.0 future/past appointment visibility~~ — done, see above.
 2. P0.1 Postgres + backups — everything else is riskier while this is true.
 3. P0.4 tests for `slots.ts` and `payments.ts` — cheap, and they gate refactors.
 4. P0.2 prescription delivery — the biggest patient-visible hole.
