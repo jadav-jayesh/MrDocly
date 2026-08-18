@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { UserRound, Star } from "lucide-react";
 import { requireDoctorAccount } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
 import { getPlatformSettings } from "@/lib/data/settings";
 import { bookingDeepLink } from "@/lib/whatsapp-link";
+import { PROFILE_TABS, resolveProfileTab } from "@/lib/constants/dashboard";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { ProfileForm } from "./ProfileForm";
 import { BookingQrCard } from "./BookingQrCard";
+import { ReviewsPanel } from "./ReviewsPanel";
+
+const TAB_ICONS = { profile: UserRound, reviews: Star } as const;
 
 export const metadata: Metadata = { title: "Profile — MrDocly" };
 export const dynamic = "force-dynamic";
@@ -18,8 +24,15 @@ function parseJson<T>(raw: string, fallback: T): T {
   }
 }
 
-export default async function ProfilePage() {
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; page?: string }>;
+}) {
   const user = await requireDoctorAccount();
+  const { tab: tabParam, page: pageParam } = await searchParams;
+  const tab = resolveProfileTab(tabParam);
+  const page = Math.max(1, Number(pageParam) || 1);
 
   const [doctor, settings] = await Promise.all([
     db.doctor.findUniqueOrThrow({ where: { id: user.doctorId }, include: { user: true } }),
@@ -41,10 +54,23 @@ export default async function ProfilePage() {
       <div className="mb-5">
         <h1 className="font-semibold text-[1.375rem] text-ink">Profile</h1>
         <p className="text-[13.5px] text-ink-muted">
-          Manage your professional details, fee, and weekly availability.
+          {tab === "reviews"
+            ? "What patients are saying after their WhatsApp-booked visits."
+            : "Manage your professional details, fee, and weekly availability."}
         </p>
       </div>
 
+      <div className="mb-5">
+        <SegmentedTabs
+          label="Profile section"
+          value={tab}
+          options={PROFILE_TABS.map((option) => ({ ...option, icon: TAB_ICONS[option.value] }))}
+          hrefFor={(next) => (next === "reviews" ? "/dashboard/profile?tab=reviews" : "/dashboard/profile")}
+        />
+      </div>
+
+      {tab === "reviews" ? <ReviewsPanel doctorId={user.doctorId} page={page} /> : (
+      <>
       <ProfileForm
         defaultValues={{
           name: doctor.user.name,
@@ -75,6 +101,8 @@ export default async function ProfilePage() {
       <div className="mt-5 lg:grid lg:grid-cols-[1fr_21rem] lg:items-start lg:gap-6">
         <BookingQrCard link={bookingLink} doctorName={doctor.user.name} />
       </div>
+      </>
+      )}
     </div>
   );
 }

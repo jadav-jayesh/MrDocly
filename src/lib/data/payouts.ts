@@ -20,7 +20,7 @@ export async function getDoctorBalances() {
   const doctors = await db.doctor.findMany({
     include: {
       user: { select: { name: true, email: true } },
-      payoutAccount: true,
+      payoutAccounts: { orderBy: { method: "asc" } },
       earningEntries: { select: { netPaise: true, status: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -32,7 +32,12 @@ export async function getDoctorBalances() {
       doctorId: doctor.id,
       name: doctor.user.name,
       email: doctor.user.email,
-      account: doctor.payoutAccount,
+      // `account` stays singular and means the destination the next transfer
+      // goes to — every payout gate reads this one. `accounts` carries the
+      // others so the admin can verify a doctor's UPI ID before the doctor
+      // switches to it.
+      account: doctor.payoutAccounts.find((a) => a.isPrimary) ?? null,
+      accounts: doctor.payoutAccounts,
       ...balancesFrom(doctor.earningEntries),
     }))
     .sort((a, b) => b.payablePaise - a.payablePaise);
@@ -94,7 +99,7 @@ export async function getEarningsByPeriod(doctorId: string, now = new Date()) {
 export async function getDoctorEarnings(doctorId: string) {
   await promoteDueEntries();
 
-  const [entries, payouts, account] = await Promise.all([
+  const [entries, payouts, accounts] = await Promise.all([
     db.earningEntry.findMany({
       where: { doctorId },
       include: { appointment: { select: { patientName: true, scheduledFor: true } } },
@@ -102,20 +107,20 @@ export async function getDoctorEarnings(doctorId: string) {
       take: 100,
     }),
     db.payout.findMany({ where: { doctorId }, orderBy: { initiatedAt: "desc" } }),
-    db.doctorPayoutAccount.findUnique({ where: { doctorId } }),
+    db.doctorPayoutAccount.findMany({ where: { doctorId }, orderBy: { method: "asc" } }),
   ]);
 
   const commissionPaise = entries.reduce((sum, entry) => sum + entry.commissionPaise, 0);
   const periods = await getEarningsByPeriod(doctorId);
 
-  return { entries, payouts, account, commissionPaise, ...periods, ...balancesFrom(entries) };
+  return { entries, payouts, accounts, commissionPaise, ...periods, ...balancesFrom(entries) };
 }
 
 export async function getPayoutById(payoutId: string) {
   return db.payout.findUnique({
     where: { id: payoutId },
     include: {
-      doctor: { include: { user: { select: { name: true, email: true } }, payoutAccount: true } },
+      doctor: { include: { user: { select: { name: true, email: true } }, payoutAccounts: true } },
       entries: { include: { appointment: { select: { patientName: true } } } },
     },
   });

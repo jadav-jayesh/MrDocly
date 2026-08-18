@@ -4,7 +4,7 @@ import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireDoctorAccount, requireAdmin } from "@/lib/auth/guards";
+import { requireAdmin, requireDoctorAccount } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 
@@ -21,23 +21,26 @@ const ALLOWED_TYPES: Record<string, string> = {
 // gets read on every list," rather than the data-URI-in-DB approach.
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "doctors");
 
-type PhotoActionResult = { success: true; photoUrl: string } | { success: false; error: string };
+export type PhotoActionResult = { success: true; photoUrl: string } | { success: false; error: string };
 
-export async function updateProfilePhotoAction(formData: FormData): Promise<PhotoActionResult> {
-  // Admin path: a "doctorId" field means an admin is setting someone else's
-  // photo from /admin/doctors/[id]. Otherwise it's a doctor editing their own.
-  const targetDoctorId = formData.get("doctorId");
-  let doctorId: string;
-  let actorUserId: string;
-  if (typeof targetDoctorId === "string" && targetDoctorId) {
-    const admin = await requireAdmin();
-    doctorId = targetDoctorId;
-    actorUserId = admin.id;
-  } else {
-    const user = await requireDoctorAccount();
-    doctorId = user.doctorId;
-    actorUserId = user.id;
-  }
+/**
+ * Validates, writes and records one photo for `doctorId`.
+ *
+ * Takes the doctor id as an argument rather than reading it off the session:
+ * the doctor's own upload and an admin uploading on their behalf differ only
+ * in who is allowed to do it and what gets audited, so the authorization check
+ * stays in the two exported actions and the file handling lives here once.
+ * Nothing calls this without having answered "may this actor touch this
+ * doctor?" first.
+ */
+async function savePhoto(input: {
+  doctorId: string;
+  actorUserId: string;
+  action: string;
+  formData: FormData;
+  revalidate: string[];
+}): Promise<PhotoActionResult> {
+  const { doctorId, actorUserId, action, formData, revalidate } = input;
 
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0) {
@@ -68,13 +71,48 @@ export async function updateProfilePhotoAction(formData: FormData): Promise<Phot
 
   await logAudit({
     actorUserId,
-    action: "profile.photo_update",
+    action,
     resourceType: "Doctor",
     resourceId: doctorId,
     ipAddress: await getClientIp(),
   });
 
-  revalidatePath("/dashboard/profile");
-  revalidatePath(`/admin/doctors/${doctorId}`);
+  for (const p of revalidate) revalidatePath(p);
   return { success: true, photoUrl };
+}
+
+/** The doctor replacing their own photo. */
+export async function updateProfilePhotoAction(formData: FormData): Promise<PhotoActionResult> {
+  const user = await requireDoctorAccount();
+  return savePhoto({
+    doctorId: user.doctorId,
+    actorUserId: user.id,
+    action: "profile.photo_update",
+    formData,
+    revalidate: ["/dashboard/profile"],
+  });
+}
+
+/**
+ * An admin setting a photo for a doctor who hasn't uploaded one — the common
+ * case being a doctor onboarded over the phone (addDoctorAction), who has a
+ * live public listing before they ever sign in.
+ *
+ * Audited under its own action name so the trail distinguishes "the doctor
+ * changed their photo" from "an admin changed it for them".
+ */
+export async function adminUpdateDoctorPhotoAction(
+  doctorId: string,
+  formData: FormData,
+): Promise<PhotoActionResult> {
+  const admin = await requireAdmin();
+  return savePhoto({
+    doctorId,
+    actorUserId: admin.id,
+    action: "doctor.photo_update",
+    formData,
+    // The photo shows on the admin's own page, the doctor's profile, and the
+    // public doctor listing the landing site reads.
+    revalidate: [`/admin/doctors/${doctorId}`, "/admin/doctors", "/dashboard/profile"],
+  });
 }

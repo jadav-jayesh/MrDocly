@@ -7,6 +7,7 @@ import { getDoctorById } from "@/lib/data/doctors";
 import { getPlatformSettings } from "@/lib/data/settings";
 import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
 import { adminUpdateDoctorProfileAction } from "@/lib/actions/doctors";
+import { adminUpdateDoctorPhotoAction } from "@/lib/actions/photo";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { DoctorActions } from "@/components/admin/DoctorActions";
@@ -98,12 +99,14 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
 
       {/* Same editable form the doctor uses on their own profile page —
           lets admin fix a typo'd fee/clinic/hours on the doctor's behalf
-          instead of only being able to view and verify/reject. Photo
-          upload and the sign-out card stay hidden via variant="admin". */}
+          instead of only being able to view and verify/reject. The sign-out
+          card stays hidden via variant="admin"; the photo control is shown,
+          bound to THIS doctor rather than to the signed-in account. */}
       <ProfileForm
         variant="admin"
         accountEmail={doctor.user.email}
         onSubmitAction={adminUpdateDoctorProfileAction.bind(null, doctor.id)}
+        onPhotoAction={adminUpdateDoctorPhotoAction.bind(null, doctor.id)}
         defaultValues={{
           name: doctor.user.name,
           specialty: doctor.specialty as never,
@@ -124,7 +127,6 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
         rating={doctor.rating}
         reviewCount={doctor.reviewCount}
         photoUrl={doctor.photoUrl}
-        photoDoctorId={doctor.id}
       />
 
       <FormColumn>
