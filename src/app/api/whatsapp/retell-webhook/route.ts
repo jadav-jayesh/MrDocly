@@ -309,7 +309,7 @@ async function handleIncomingText(patientPhone: string, text: string) {
       if (result) {
         await sendWhatsAppText(
           patientPhone,
-          `🙏 Thanks for sharing! Your *${result.rating}-star* review for *${result.doctorName}* has been posted.`
+          `Thanks for sharing! Your ${result.rating}-star review for ${result.doctorName} has been posted.`
         ).catch((err) => console.error("Failed to send review-thanks text:", err));
       }
     } catch (err) {
@@ -325,8 +325,8 @@ async function handleIncomingText(patientPhone: string, text: string) {
     try {
       await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
         bodyText: presetDoctor
-          ? `Welcome to *MrDocly*! 👋 Let's get you booked with *${normalizeDoctorName(presetDoctor.user.name)}*.`
-          : "Welcome to *MrDocly*! 👋 Tap below to get started.",
+          ? `Welcome to MrDocly! 👋 Let's get you booked with ${normalizeDoctorName(presetDoctor.user.name)}.`
+          : "Welcome to MrDocly! 👋 Tap below to get started.",
         // Only sent when there IS one: the Flow's LANGUAGE_SELECT screen gets
         // its usual bare payload otherwise, exactly as before.
         ...(presetDoctor ? { data: { preset_doctor_id: presetDoctor.id } } : {}),

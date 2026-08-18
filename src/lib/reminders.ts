@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { sendWhatsAppText } from "@/lib/whatsapp-api";
 
 const SWEEP_INTERVAL_MS = 60_000;
-const REMINDER_LEAD_MINUTES = 30;
+const REMINDER_LEAD_MINUTES = 15;
 
 let started = false;
 
@@ -20,7 +20,7 @@ async function runReminderSweep() {
   const now = new Date();
   const leadCutoff = new Date(now.getTime() + REMINDER_LEAD_MINUTES * 60_000);
 
-  // Window is (now, now+30min] — an appointment confirmed with less than 30
+  // Window is (now, now+15min] — an appointment confirmed with less than 15
   // minutes' notice still gets caught on the next tick; one already in the
   // past by the time the server got to it is skipped, not worth reminding.
   const due = await db.appointment.findMany({
@@ -41,7 +41,7 @@ async function runReminderSweep() {
       });
       await sendWhatsAppText(
         appointment.patientPhone,
-        `⏰ *Appointment reminder*\n\n${appointment.patientName}'s appointment with *${appointment.doctor.user.name}* (${appointment.doctor.specialty}) is at *${time}* — in about *${REMINDER_LEAD_MINUTES} minutes*.\n\nPlease arrive a few minutes early. 🙏`
+        `Reminder: ${appointment.patientName}'s appointment with ${appointment.doctor.user.name} (${appointment.doctor.specialty}) is at ${time}, in about ${REMINDER_LEAD_MINUTES} minutes. Please arrive a few minutes early.`
       );
       await db.appointment.update({
         where: { id: appointment.id },
