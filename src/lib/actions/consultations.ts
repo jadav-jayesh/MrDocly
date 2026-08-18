@@ -91,7 +91,6 @@ export async function completeConsultationAction(
 
   revalidatePath("/dashboard/queue");
   revalidatePath("/dashboard/patients");
-  revalidatePath("/dashboard/consultations");
   revalidatePath("/dashboard");
   return { success: true };
 }

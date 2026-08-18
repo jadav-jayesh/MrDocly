@@ -8,12 +8,10 @@ import {
   LayoutDashboard,
   Users,
   ListOrdered,
-  History,
   UserRound,
   Wallet,
   CalendarDays,
   ScrollText,
-  Star,
   Settings,
   ChevronsLeft,
   ChevronsRight,
@@ -21,21 +19,24 @@ import {
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/auth/roles";
 
-// "Dashboard" said nothing about what's actually there; "Overview" states
-// the aim. The other three were already purpose-stating (who's today, who's
-// waiting now, what happened before), so they're left alone.
+// Five entries, ordered by time of day rather than by category: the queue is
+// what a doctor opens during clinic hours, so it sits above the list of
+// everything booked.
+//
+// Two pairs used to be separate entries and are now views of one destination,
+// because each pair answered the same question twice — see the `?type=` switch
+// on the appointments page (appointments/consultations) and the `?tab=` switch
+// on profile (details/reviews). Both old routes still exist as redirects.
 //
 // The profile entry is plain "Profile" rather than "Practice Profile": the
 // header's account block leads to the same page, and one destination under
 // two different names reads as two places.
 const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/patients", label: "Appointments", icon: Users },
   { href: "/dashboard/queue", label: "Current Queue", icon: ListOrdered },
-  { href: "/dashboard/consultations", label: "Consultation History", icon: History },
-  { href: "/dashboard/reviews", label: "Patient Reviews", icon: Star },
+  { href: "/dashboard/patients", label: "Appointments", icon: Users, matchAlso: "/dashboard/consultations" },
   { href: "/dashboard/earnings", label: "Earnings", icon: Wallet },
-  { href: "/dashboard/profile", label: "Profile", icon: UserRound },
+  { href: "/dashboard/profile", label: "Profile", icon: UserRound, matchAlso: "/dashboard/reviews" },
 ];
 
 // Doctor verification lives inside User Management (a doctor's account

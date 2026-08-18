@@ -47,9 +47,9 @@ const QUICK_ACTIONS = [
     plate: "icon-plate-accent",
   },
   {
-    href: "/dashboard/consultations",
-    label: "Consultation History",
-    description: "Past visits & notes",
+    href: "/dashboard/patients?type=consultations",
+    label: "Consultation Notes",
+    description: "Past visits & prescriptions",
     icon: History,
     plate: "icon-plate-success",
   },
@@ -152,7 +152,7 @@ export default async function DashboardPage() {
             </div>
           </Card>
 
-          <Link href="/dashboard/reviews" className="card card-interactive flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30">
+          <Link href="/dashboard/profile?tab=reviews" className="card card-interactive flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30">
             <span className="icon-plate icon-plate-warning size-11 shrink-0">
               <Star className="size-5" aria-hidden strokeWidth={2} />
             </span>

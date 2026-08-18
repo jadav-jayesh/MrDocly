@@ -6,20 +6,23 @@ import {
   LayoutDashboard,
   Users,
   ListOrdered,
-  History,
   UserRound,
+  Wallet,
   CalendarDays,
   ScrollText,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/auth/roles";
 
+// Mirrors the sidebar exactly (see Sidebar.tsx). It used to drop Earnings
+// entirely, which made a doctor's own money desktop-only; consultations and
+// reviews became views of Appointments and Profile, freeing the slot.
 const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/patients", label: "Appointments", icon: Users },
   { href: "/dashboard/queue", label: "Queue", icon: ListOrdered },
-  { href: "/dashboard/consultations", label: "History", icon: History },
-  { href: "/dashboard/profile", label: "Profile", icon: UserRound },
+  { href: "/dashboard/patients", label: "Appointments", icon: Users, matchAlso: "/dashboard/consultations" },
+  { href: "/dashboard/earnings", label: "Earnings", icon: Wallet },
+  { href: "/dashboard/profile", label: "Profile", icon: UserRound, matchAlso: "/dashboard/reviews" },
 ];
 
 // Doctor verification merged into Users, and appointments/consultations

@@ -1,14 +1,9 @@
-import type { Metadata } from "next";
 import { Star } from "lucide-react";
-import { requireDoctor } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/cn";
 import { initials } from "@/lib/format";
 import { Pager } from "@/components/ui/Pager";
-
-export const metadata: Metadata = { title: "Patient Reviews — MrDocly" };
-export const dynamic = "force-dynamic";
 
 function Stars({ rating, size = "size-3.5" }: { rating: number; size?: string }) {
   return (
@@ -26,25 +21,23 @@ function Stars({ rating, size = "size-3.5" }: { rating: number; size?: string })
 
 const PAGE_SIZE = 25;
 
-export default async function ReviewsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string }>;
-}) {
-  const user = await requireDoctor();
-  const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number(pageParam) || 1);
-
+/**
+ * What patients said after their visits. Was its own page and its own nav
+ * entry (/dashboard/reviews, which now redirects here): read-only, checked
+ * occasionally, and about the practice — so it lives as a tab on Profile
+ * rather than as a permanent line in a nav a doctor scans mid-clinic.
+ */
+export async function ReviewsPanel({ doctorId, page }: { doctorId: string; page: number }) {
   const [reviews, reviewCount, ratingGroups, doctor] = await Promise.all([
     db.review.findMany({
-      where: { doctorId: user.doctorId },
+      where: { doctorId },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
-    db.review.count({ where: { doctorId: user.doctorId } }),
-    db.review.groupBy({ by: ["rating"], where: { doctorId: user.doctorId }, _count: { rating: true } }),
-    db.doctor.findUnique({ where: { id: user.doctorId }, select: { rating: true, reviewCount: true } }),
+    db.review.count({ where: { doctorId } }),
+    db.review.groupBy({ by: ["rating"], where: { doctorId }, _count: { rating: true } }),
+    db.doctor.findUnique({ where: { id: doctorId }, select: { rating: true, reviewCount: true } }),
   ]);
   const totalPages = Math.max(1, Math.ceil(reviewCount / PAGE_SIZE));
 
@@ -61,13 +54,7 @@ export default async function ReviewsPage({
   const maxBreakdownCount = Math.max(1, ...breakdown.map((b) => b.count));
 
   return (
-    <div className="mx-auto max-w-8xl space-y-5">
-      <div>
-        <h1 className="font-semibold text-[1.375rem] text-ink">Patient Reviews</h1>
-        <p className="text-[13.5px] text-ink-muted">What patients are saying after their WhatsApp-booked visits.</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
         <Card className="flex flex-col gap-5 p-5">
           <div className="flex items-center gap-4">
             <span className="icon-plate icon-plate-warning size-12">
@@ -142,8 +129,12 @@ export default async function ReviewsPage({
               ))}
             </ul>
           )}
-          <Pager page={page} totalPages={totalPages} basePath="/dashboard/reviews" />
-        </div>
+          <Pager
+            page={page}
+            totalPages={totalPages}
+            basePath="/dashboard/profile"
+            searchParams={{ tab: "reviews" }}
+          />
       </div>
     </div>
   );
