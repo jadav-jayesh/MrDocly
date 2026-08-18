@@ -11,7 +11,8 @@ import { Table, type TableColumn } from "@/components/ui/Table";
 import { Pager } from "@/components/ui/Pager";
 import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
 import { PayoutViewTabs, resolvePayoutView } from "@/components/admin/PayoutViewTabs";
-import { CreatePayoutButton, SettlePayoutButtons, VerifyAccountButtons } from "@/components/admin/PayoutActions";
+import { CreatePayoutButton, SettlePayoutButtons } from "@/components/admin/PayoutActions";
+import { ReviewPayoutAccountDialog } from "@/components/admin/ReviewPayoutAccountDialog";
 
 export const metadata: Metadata = { title: "Payouts — MrDocly Admin" };
 export const dynamic = "force-dynamic";
@@ -119,11 +120,15 @@ export default async function PayoutsPage({
           {balance.accounts
             .filter((account) => account.status === "unverified")
             .map((account) => (
-              <VerifyAccountButtons
+              <ReviewPayoutAccountDialog
                 key={account.id}
                 accountId={account.id}
-                name={balance.name}
+                doctorName={balance.name}
                 method={account.method}
+                accountHolderName={account.accountHolderName}
+                accountNumber={account.accountNumber}
+                ifsc={account.ifsc}
+                upiVpa={account.upiVpa}
               />
             ))}
           <CreatePayoutButton

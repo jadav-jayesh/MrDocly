@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { accountNumbersAgree } from "@/lib/payout-verification";
 
 /**
  * Where a doctor's payout money goes.
@@ -23,11 +24,27 @@ export const payoutAccountSchema = z
     accountNumber: z.string().trim().max(34).optional().default(""),
     ifsc: z.string().trim().toUpperCase().max(11).optional().default(""),
     upiVpa: z.string().trim().toLowerCase().max(80).optional().default(""),
+    /**
+     * Typed a second time, and compared below.
+     *
+     * The highest-value check in this schema despite being the dullest: an
+     * account number with one digit wrong still satisfies `^\d{6,20}$`, so it
+     * is a perfectly valid account number belonging to a stranger. Nothing
+     * downstream catches it — the admin reviewing it sees `•••• 1234` either
+     * way, and the money arrives somewhere real.
+     */
+    confirmAccountNumber: z.string().trim().max(34).optional().default(""),
   })
   .superRefine((data, ctx) => {
     if (data.method === "bank") {
       if (!/^\d{6,20}$/.test(data.accountNumber)) {
         ctx.addIssue({ code: "custom", path: ["accountNumber"], message: "Enter the account number (digits only)" });
+      } else if (!accountNumbersAgree(data.accountNumber, data.confirmAccountNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["confirmAccountNumber"],
+          message: "Account numbers don't match",
+        });
       }
       if (!IFSC_PATTERN.test(data.ifsc)) {
         ctx.addIssue({ code: "custom", path: ["ifsc"], message: "Enter a valid IFSC, e.g. HDFC0001234" });
@@ -49,6 +66,25 @@ export const markPayoutPaidSchema = z.object({
   reference: z.string().trim().min(4, "Enter the UTR or transaction reference").max(64),
 });
 export type MarkPayoutPaidInput = z.input<typeof markPayoutPaidSchema>;
+
+/**
+ * Rejecting a doctor's payout destination. The reason is required for the same
+ * reason `Doctor.rejectionReason` is: the doctor is the only person who can
+ * fix it, and "rejected" on its own tells them nothing about whether the
+ * problem was the name, the IFSC, or a typo.
+ */
+export const reviewPayoutAccountSchema = z
+  .object({
+    accountId: z.string().min(1),
+    approve: z.boolean(),
+    reason: z.string().trim().max(300).optional().default(""),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.approve && data.reason.length < 3) {
+      ctx.addIssue({ code: "custom", path: ["reason"], message: "Tell the doctor what to fix" });
+    }
+  });
+export type ReviewPayoutAccountInput = z.input<typeof reviewPayoutAccountSchema>;
 
 export const markPayoutFailedSchema = z.object({
   payoutId: z.string().min(1),

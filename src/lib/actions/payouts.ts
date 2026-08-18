@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin, requireDoctor } from "@/lib/auth/guards";
+import { lookupIfsc } from "@/lib/data/ifsc";
+import { getCurrentUser } from "@/lib/auth/session";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 import { canCreatePayout, formatPaise } from "@/lib/payouts";
@@ -15,6 +17,7 @@ import {
   markPayoutFailedSchema,
   markPayoutPaidSchema,
   payoutAccountSchema,
+  reviewPayoutAccountSchema,
 } from "@/lib/validation/payouts";
 import type { ActionResult } from "@/lib/actions/types";
 
@@ -39,6 +42,24 @@ function fieldErrorsFrom(issues: { path: PropertyKey[]; message: string }[]) {
  * details must not inherit the old blessing and receive the next transfer
  * unchecked.
  */
+/**
+ * Resolves an IFSC to its branch for the account forms.
+ *
+ * A Server Action rather than a client fetch because the CSP sets
+ * `connect-src 'self'` (src/proxy.ts) — the browser cannot reach
+ * ifsc.razorpay.com at all. Guarded by a login for the same reason any action
+ * is: unauthenticated it would be a free proxy to a third-party service.
+ *
+ * Returns null for both "not a real branch" and "couldn't check". The caller
+ * renders those differently, but neither is an error worth failing a form for.
+ */
+export async function lookupIfscAction(ifsc: string): Promise<{ bank: string; branch: string; city: string } | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const branch = await lookupIfsc(ifsc);
+  return branch ? { bank: branch.bank, branch: branch.branch, city: branch.city } : null;
+}
+
 export async function savePayoutAccountAction(input: unknown): Promise<ActionResult> {
   const user = await requireDoctor();
   const parsed = payoutAccountSchema.safeParse(input);
@@ -135,8 +156,13 @@ export async function setPrimaryPayoutAccountAction(accountId: string): Promise<
 }
 
 /** Admin approving (or rejecting) one destination. Until the PRIMARY one is approved, no payout can be created for that doctor. */
-export async function reviewPayoutAccountAction(accountId: string, approve: boolean): Promise<ActionResult> {
+export async function reviewPayoutAccountAction(input: unknown): Promise<ActionResult> {
   const admin = await requireAdmin();
+  const parsed = reviewPayoutAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error.issues) };
+  }
+  const { accountId, approve, reason } = parsed.data;
 
   const account = await db.doctorPayoutAccount.findUnique({ where: { id: accountId } });
   if (!account) return { success: false, error: "That payout account no longer exists." };
@@ -147,6 +173,10 @@ export async function reviewPayoutAccountAction(accountId: string, approve: bool
       status: approve ? "verified" : "rejected",
       verifiedAt: approve ? new Date() : null,
       verifiedById: admin.id,
+      // Cleared on approval: it describes why the account is currently
+      // rejected, so leaving a stale reason on an approved account would be
+      // worse than having none.
+      rejectionReason: approve ? null : reason,
     },
   });
 
@@ -156,7 +186,7 @@ export async function reviewPayoutAccountAction(accountId: string, approve: bool
     resourceType: "DoctorPayoutAccount",
     resourceId: accountId,
     ipAddress: await getClientIp(),
-    metadata: { method: account.method, doctorId: account.doctorId },
+    metadata: { method: account.method, doctorId: account.doctorId, ...(approve ? {} : { reason }) },
   });
 
   revalidatePath("/admin/payouts");

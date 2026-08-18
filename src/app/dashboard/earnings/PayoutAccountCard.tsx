@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Landmark, ShieldCheck, AlertTriangle, Check } from "lucide-react";
+import { Landmark, ShieldCheck, AlertTriangle, Check, CircleCheck, ShieldX } from "lucide-react";
 import { payoutAccountSchema, describePayoutAccount, type PayoutAccountInput } from "@/lib/validation/payouts";
-import { savePayoutAccountAction, setPrimaryPayoutAccountAction } from "@/lib/actions/payouts";
+import { savePayoutAccountAction, setPrimaryPayoutAccountAction, lookupIfscAction } from "@/lib/actions/payouts";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, FieldLabel, FieldError } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
@@ -20,9 +20,10 @@ type Account = {
   upiVpa: string | null;
   isPrimary: boolean;
   status: string;
+  rejectionReason: string | null;
 };
 
-const EMPTY = { accountHolderName: "", accountNumber: "", ifsc: "", upiVpa: "" };
+const EMPTY = { accountHolderName: "", accountNumber: "", confirmAccountNumber: "", ifsc: "", upiVpa: "" };
 
 /**
  * Where the doctor's payouts are sent. A doctor can keep a bank account AND a
@@ -48,13 +49,42 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
 
   const [values, setValues] = useState({
     bank: bank
-      ? { ...EMPTY, accountHolderName: bank.accountHolderName, accountNumber: bank.accountNumber ?? "", ifsc: bank.ifsc ?? "" }
+      ? {
+          ...EMPTY,
+          accountHolderName: bank.accountHolderName,
+          accountNumber: bank.accountNumber ?? "",
+          // Prefilled from what's saved: the confirm field guards against
+          // mistyping a NEW number, and making a doctor re-key an account
+          // they already stored just to edit their IFSC is friction with no
+          // safety behind it.
+          confirmAccountNumber: bank.accountNumber ?? "",
+          ifsc: bank.ifsc ?? "",
+        }
       : EMPTY,
     upi: upi ? { ...EMPTY, accountHolderName: upi.accountHolderName, upiVpa: upi.upiVpa ?? "" } : EMPTY,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPending, startTransition] = useTransition();
+  const [branch, setBranch] = useState<{ bank: string; branch: string; city: string } | null>(null);
+  const [resolving, setResolving] = useState(false);
   const { push } = useToast();
+
+  /**
+   * On blur rather than on every keystroke: an IFSC is 11 characters and only
+   * the complete one resolves, so per-keystroke lookups would be ten wasted
+   * round-trips to a free third-party service for every one useful answer.
+   */
+  const resolveIfsc = () => {
+    const ifsc = current.ifsc.trim().toUpperCase();
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+      setBranch(null);
+      return;
+    }
+    setResolving(true);
+    lookupIfscAction(ifsc)
+      .then(setBranch)
+      .finally(() => setResolving(false));
+  };
 
   const current = values[method];
   const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -173,6 +203,21 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
           </p>
         </div>
       ) : null}
+      {/* Previously there was no branch for "rejected" at all: the account
+          silently showed neither the waiting notice nor the verified one, and
+          the doctor had no way to learn that anything was wrong, let alone
+          what. */}
+      {editing?.status === "rejected" ? (
+        <div className="flex gap-2.5 border-b border-border bg-danger-soft/50 px-5 py-3">
+          <ShieldX className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+          <div>
+            <p className="text-[12.5px] font-semibold text-danger">This account was rejected.</p>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">
+              {editing.rejectionReason ?? "No reason was recorded — ask your admin what to change."}
+            </p>
+          </div>
+        </div>
+      ) : null}
       {editing?.status === "verified" ? (
         <div className="flex gap-2.5 border-b border-border bg-success-soft/40 px-5 py-3">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
@@ -230,6 +275,21 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
                 <FieldError>{errors.accountNumber}</FieldError>
               </div>
               <div>
+                <FieldLabel htmlFor="confirmAccountNumber" required>Confirm account number</FieldLabel>
+                <Input
+                  id="confirmAccountNumber"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  // Pasting the first field into the second proves nothing —
+                  // it copies the typo along with everything else.
+                  onPaste={(event) => event.preventDefault()}
+                  value={current.confirmAccountNumber}
+                  onChange={set("confirmAccountNumber")}
+                  aria-invalid={!!errors.confirmAccountNumber}
+                />
+                <FieldError>{errors.confirmAccountNumber}</FieldError>
+              </div>
+              <div>
                 <FieldLabel htmlFor="ifsc" required>IFSC</FieldLabel>
                 <Input
                   id="ifsc"
@@ -237,9 +297,26 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
                   className="uppercase"
                   value={current.ifsc}
                   onChange={set("ifsc")}
+                  onBlur={resolveIfsc}
                   aria-invalid={!!errors.ifsc}
                 />
                 <FieldError>{errors.ifsc}</FieldError>
+                {/* Resolved server-side (the CSP blocks a browser call to the
+                    IFSC directory). Shown to the doctor BEFORE they save,
+                    because they are the only person who knows whether
+                    "HDFC Bank, Andheri West" is their branch. */}
+                {branch ? (
+                  <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-success">
+                    <CircleCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>
+                      {branch.bank}
+                      {branch.branch ? ` · ${branch.branch}` : ""}
+                      {branch.city ? `, ${branch.city}` : ""}
+                    </span>
+                  </p>
+                ) : resolving ? (
+                  <p className="mt-1.5 text-[12.5px] text-ink-muted">Looking up the branch…</p>
+                ) : null}
               </div>
             </>
           ) : (

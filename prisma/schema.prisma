@@ -470,6 +470,13 @@ model DoctorPayoutAccount {
   /// `Doctor.reviewedById`.
   verifiedById String?
 
+  /// Why the most recent rejection happened, shown to the doctor so they know
+  /// what to fix. Mirrors `Doctor.rejectionReason`: without it a doctor sees
+  /// "rejected" and can only guess whether the problem was a typo, the name,
+  /// or the branch. Cleared on approval — it describes the current state, not
+  /// a history (AuditLog holds every decision).
+  rejectionReason String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
