@@ -4,15 +4,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
-import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Mail, Lock, ArrowRight } from "lucide-react";
 import { loginSchema, type LoginInput } from "@/lib/validation/auth";
 import { loginAction } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/Button";
 import { FieldLabel, FieldError } from "@/components/ui/Field";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 export function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const {
@@ -62,29 +62,15 @@ export function LoginForm() {
 
       <div>
         <FieldLabel htmlFor="password" required>Password</FieldLabel>
-        <div className="relative">
-          <Lock
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint"
-            aria-hidden
-          />
-          <input
-            id="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            aria-invalid={!!errors.password}
-            className="field h-12 pl-11 pr-11"
-            {...register("password")}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-faint transition-colors hover:text-ink-soft"
-          >
-            {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-          </button>
-        </div>
+        <PasswordInput
+          id="password"
+          icon={<Lock className="size-4" aria-hidden />}
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          aria-invalid={!!errors.password}
+          className="h-12"
+          {...register("password")}
+        />
         <FieldError>{errors.password?.message}</FieldError>
       </div>
 
