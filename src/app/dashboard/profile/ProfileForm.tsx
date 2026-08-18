@@ -22,7 +22,7 @@ import {
 import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput, type DayAvailability } from "@/lib/validation/profile";
 import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 import { updateProfileAction } from "@/lib/actions/profile";
-import { updateProfilePhotoAction } from "@/lib/actions/photo";
+import { updateProfilePhotoAction, type PhotoActionResult } from "@/lib/actions/photo";
 import { initials } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -102,8 +102,8 @@ export function ProfileForm({
   photoUrl,
   variant = "self",
   accountEmail,
-  photoDoctorId,
   onSubmitAction = updateProfileAction,
+  onPhotoAction = updateProfilePhotoAction,
 }: {
   defaultValues: ProfileInput;
   verificationStatus: string;
@@ -114,11 +114,10 @@ export function ProfileForm({
   reviewCount: number;
   photoUrl: string | null;
   /**
-   * "self" (default) is the doctor editing their own profile — shows photo
-   * upload and the sign-out card. "admin" is an admin editing someone
-   * else's doctor profile from `/admin/doctors/[id]` — hides both (photo
-   * stays doctor-only for now; sign-out obviously isn't relevant to the
-   * profile being viewed).
+   * "self" (default) is the doctor editing their own profile — shows the
+   * sign-out card. "admin" is an admin editing someone else's doctor profile
+   * from `/admin/doctors/[id]`, which hides it (signing out of the account
+   * you are looking at isn't a thing). Photo upload is available to both.
    */
   variant?: "self" | "admin";
   /**
@@ -128,9 +127,13 @@ export function ProfileForm({
    * this form must never offer it.
    */
   accountEmail?: string;
-  /** Admin variant: the doctor whose photo is being set, so the upload targets them. */
-  photoDoctorId?: string;
   onSubmitAction?: (input: unknown) => Promise<ActionResult>;
+  /**
+   * Which upload the camera button runs. Defaults to the doctor's own; the
+   * admin page passes `adminUpdateDoctorPhotoAction` already bound to the
+   * doctor id, so this component never has to know whose profile it is.
+   */
+  onPhotoAction?: (formData: FormData) => Promise<PhotoActionResult>;
 }) {
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
@@ -155,9 +158,8 @@ export function ProfileForm({
 
     const formData = new FormData();
     formData.set("photo", file);
-    if (photoDoctorId) formData.set("doctorId", photoDoctorId);
     startPhotoTransition(async () => {
-      const result = await updateProfilePhotoAction(formData);
+      const result = await onPhotoAction(formData);
       if (result.success) {
         setPhoto(result.photoUrl);
         push({ title: "Photo updated", variant: "success" });
@@ -292,31 +294,27 @@ export function ProfileForm({
                     {initials(watch("name") || "Dr", "DR")}
                   </div>
                 )}
-                {variant === "self" || photoDoctorId ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => photoInputRef.current?.click()}
-                      disabled={isPhotoPending}
-                      aria-label="Change profile photo"
-                      className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border border-border bg-surface text-ink-soft shadow-[var(--shadow-soft)] hover:bg-surface-sunken disabled:opacity-60"
-                    >
-                      <Camera className="size-3.5" aria-hidden />
-                    </button>
-                    <input
-                      ref={photoInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={onPhotoSelected}
-                    />
-                  </>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={isPhotoPending}
+                  aria-label={variant === "admin" ? "Change this doctor's photo" : "Change profile photo"}
+                  className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border border-border bg-surface text-ink-soft shadow-[var(--shadow-soft)] hover:bg-surface-sunken disabled:opacity-60"
+                >
+                  <Camera className="size-3.5" aria-hidden />
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={onPhotoSelected}
+                />
               </div>
               <div>
                 <p className="text-[13.5px] font-medium text-ink">Profile photo</p>
                 <p className="text-[12.5px] text-ink-muted">
-                  {variant === "admin" ? "" : isPhotoPending ? "Uploading…" : "JPEG, PNG, or WEBP, up to 3MB."}
+                  {isPhotoPending ? "Uploading…" : "JPEG, PNG, or WEBP, up to 3MB."}
                 </p>
               </div>
             </div>

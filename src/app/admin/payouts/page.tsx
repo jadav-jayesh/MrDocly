@@ -28,8 +28,8 @@ const PAYOUT_STATUS_FILTERS = [
 
 /** Why the button is off, in the words the admin needs to fix it. Null means it's on. */
 function blockedReason(balance: Balance, minPayoutPaise: number): string | null {
-  if (!balance.account) return "No payout account — the doctor hasn't added one yet";
-  if (balance.account.status !== "verified") return "Payout account isn't verified yet";
+  if (!balance.account) return "No payout destination — the doctor hasn't chosen one yet";
+  if (balance.account.status !== "verified") return "The chosen payout destination isn't verified yet";
   if (balance.payablePaise <= 0) {
     return balance.payablePaise === 0
       ? "Nothing payable right now"
@@ -73,10 +73,25 @@ export default async function PayoutsPage({
       key: "account",
       header: "Payout account",
       hideBelow: "lg",
+      // The primary destination leads, since that is where this doctor's
+      // next transfer goes; a second saved account is named after it so an
+      // admin can see there is one waiting to be verified.
       render: (balance) => (
-        <div className="flex items-center gap-2">
-          <span className="text-[12.5px] text-ink-soft">{describePayoutAccount(balance.account)}</span>
-          {balance.account ? <StatusBadge status={balance.account.status} /> : null}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[12.5px] text-ink-soft">{describePayoutAccount(balance.account)}</span>
+            {balance.account ? <StatusBadge status={balance.account.status} /> : null}
+          </div>
+          {balance.accounts
+            .filter((account) => !account.isPrimary)
+            .map((account) => (
+              <div key={account.id} className="flex items-center gap-2">
+                <span className="text-[12px] text-ink-faint">
+                  Also on file: {describePayoutAccount(account)}
+                </span>
+                <StatusBadge status={account.status} />
+              </div>
+            ))}
         </div>
       ),
     },
@@ -101,9 +116,16 @@ export default async function PayoutsPage({
       align: "right",
       render: (balance) => (
         <div className="flex items-center justify-end gap-1.5">
-          {balance.account?.status === "unverified" ? (
-            <VerifyAccountButtons doctorId={balance.doctorId} name={balance.name} />
-          ) : null}
+          {balance.accounts
+            .filter((account) => account.status === "unverified")
+            .map((account) => (
+              <VerifyAccountButtons
+                key={account.id}
+                accountId={account.id}
+                name={balance.name}
+                method={account.method}
+              />
+            ))}
           <CreatePayoutButton
             doctorId={balance.doctorId}
             name={balance.name}

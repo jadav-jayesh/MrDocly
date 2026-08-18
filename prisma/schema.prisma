@@ -133,7 +133,7 @@ model Doctor {
   reviews               Review[]
   earningEntries        EarningEntry[]
   payouts               Payout[]
-  payoutAccount         DoctorPayoutAccount?
+  payoutAccounts        DoctorPayoutAccount[]
 
   @@index([verificationStatus])
 }
@@ -437,9 +437,14 @@ model LoginAttempt {
 /// only ever read inside `requireAdmin()`-guarded server code, and the UI
 /// masks all but the last 4. Upgrade path is app-level encryption with a key
 /// from env, decrypted only when a transfer file is generated.
+/// A destination for one doctor's payouts. At most one per method, so a
+/// doctor can keep a bank account AND a UPI ID on file, with `isPrimary`
+/// naming the one the next transfer actually goes to. It used to be one row
+/// per doctor (`doctorId @unique`), which forced a doctor to delete their
+/// bank details to try UPI and back again.
 model DoctorPayoutAccount {
   id       String @id @default(cuid())
-  doctorId String @unique
+  doctorId String
   doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
   /// "bank" | "upi"
@@ -449,9 +454,16 @@ model DoctorPayoutAccount {
   ifsc              String? // bank only
   upiVpa            String? // upi only
 
+  /// Exactly one of a doctor's accounts is the payout destination. Not a
+  /// column on Doctor: keeping it here means the flag can never point at a
+  /// row that has been deleted, and the "only one true" invariant is
+  /// maintained in one transaction (see setPrimaryPayoutAccountAction).
+  isPrimary Boolean @default(false)
+
   /// "unverified" | "verified" | "rejected". Any edit resets this to
   /// "unverified" — a swapped account must not silently receive the next
   /// transfer on the strength of an approval given for a different one.
+  /// Per account, so verifying a bank account says nothing about the UPI ID.
   status       String    @default("unverified")
   verifiedAt   DateTime?
   /// Admin User.id. No FK relation, for the same reason as
@@ -460,6 +472,9 @@ model DoctorPayoutAccount {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([doctorId, method])
+  @@index([doctorId])
 }
 
 /// Append-only ledger of what the platform owes each doctor, in PAISE.
