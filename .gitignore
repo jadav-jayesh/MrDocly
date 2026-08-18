@@ -6,6 +6,10 @@ dist
 .env
 .env.local
 .env*.local
+# Any hand-made copy too: `cp .env .env.bak` is how a live token gets
+# committed, and the patterns above don't catch it.
+.env.*
+!.env.example
 prisma/dev.db
 prisma/dev.db-journal
 whatsapp-flow/keys/*.pem
