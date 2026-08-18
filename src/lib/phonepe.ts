@@ -87,9 +87,10 @@ export async function createPhonePeOrder(params: {
         type: "PG_CHECKOUT",
         message: params.message,
         merchantUrls: { redirectUrl: params.redirectUrl },
-        paymentModeConfig: {
-          enabledPaymentModes: [{ type: "UPI_INTENT" }, { type: "CARD", cardTypes: ["DEBIT_CARD", "CREDIT_CARD"] }],
-        },
+        // No paymentModeConfig => PhonePe shows every method enabled on the
+        // merchant account (UPI intent/collect/QR, cards, net-banking,
+        // wallets). Restricting it here previously hid UPI on web/in-app
+        // browsers, where UPI_INTENT can't launch an app so only CARD showed.
       },
     }),
   });
