@@ -6,6 +6,8 @@ import { requireAdmin } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 import { platformSettingsSchema } from "@/lib/validation/settings";
+import { getBusinessDisplayNumber } from "@/lib/whatsapp-api";
+import { isSameWaNumber } from "@/lib/whatsapp-link";
 import type { ActionResult } from "@/lib/actions/types";
 
 export async function updatePlatformSettingsAction(input: unknown): Promise<ActionResult> {
@@ -18,6 +20,32 @@ export async function updatePlatformSettingsAction(input: unknown): Promise<Acti
       if (typeof key === "string" && !fieldErrors[key]) fieldErrors[key] = issue.message;
     }
     return { success: false, error: "Check the highlighted fields.", fieldErrors };
+  }
+
+  /**
+   * Refuse a booking number that is provably not this platform's own.
+   *
+   * Every doctor's QR encodes this value, and a wrong one fails silently and
+   * expensively: patients scan, WhatsApp opens a chat with a stranger, the
+   * message is never delivered anywhere, and the only symptom is bookings
+   * that don't arrive. Codes are printed onto desk cards and posters, so it
+   * is discovered late and fixed by reprinting.
+   *
+   * Only a CONFIRMED mismatch blocks. `getBusinessDisplayNumber()` returns
+   * null whenever it couldn't reach Meta, and null must not stop an admin
+   * from editing commission rates because a token expired.
+   */
+  if (parsed.data.bookingWhatsapp !== "") {
+    const actual = await getBusinessDisplayNumber();
+    if (actual && !isSameWaNumber(parsed.data.bookingWhatsapp, actual)) {
+      return {
+        success: false,
+        error: "That isn't the number behind your WhatsApp Business account.",
+        fieldErrors: {
+          bookingWhatsapp: `Meta reports this account's number as ${actual}. Every doctor's QR encodes this value, so a wrong number means patients reach nobody.`,
+        },
+      };
+    }
   }
 
   // The form takes rupees because that's what an admin thinks in; the column

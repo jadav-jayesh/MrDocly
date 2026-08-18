@@ -58,3 +58,34 @@ export function bookingDeepLink(input: {
   if (number.length < 8) return null;
   return `https://wa.me/${number}?text=${encodeURIComponent(bookingMessage(input.doctorName, input.doctorId))}`;
 }
+
+/**
+ * Do two hand-entered phone numbers refer to the same line?
+ *
+ * Compares digits only, because the same number legitimately arrives in a
+ * dozen shapes: Meta returns "+91 75740 64208", an admin might type
+ * "917574064208", "+91-75740-64208", or "07574064208".
+ *
+ * That last one is why this compares suffixes rather than requiring equality.
+ * A national-format number carries a trunk prefix ("0") that the country code
+ * replaces, so "07574064208" and "917574064208" are the same line written two
+ * ways. Requiring exact equality would reject a correct number and send an
+ * admin hunting for a bug that isn't there — the failure this whole check
+ * exists to prevent, just pointed the other way.
+ *
+ * The 8-digit floor keeps that leniency from turning into a false match:
+ * without it, two short numbers sharing a few trailing digits would compare
+ * equal.
+ */
+export function isSameWaNumber(a: string, b: string): boolean {
+  // The trunk prefix REPLACES the country code rather than sitting in front
+  // of it — "07574064208" and "+917574064208" share the subscriber digits
+  // "7574064208" and nothing else — so it has to come off before the suffix
+  // comparison, not be compared through.
+  const left = normalizeWaNumber(a).replace(/^0+/, "");
+  const right = normalizeWaNumber(b).replace(/^0+/, "");
+  if (left.length < 8 || right.length < 8) return false;
+  const shorter = left.length <= right.length ? left : right;
+  const longer = left.length <= right.length ? right : left;
+  return longer.endsWith(shorter);
+}
