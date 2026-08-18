@@ -18,6 +18,13 @@ import PatientLanding from "@/pages/PatientLanding.jsx";
  * will never open.
  */
 const DoctorLanding = lazy(() => import("@/pages/DoctorLanding.jsx"));
+// Lazy for the same reason as the doctor page: most visitors book straight
+// from the homepage and never open the full directory.
+const DoctorsDirectory = lazy(() => import("@/pages/DoctorsDirectory.jsx"));
+// Legal pages: rarely opened, so they should not sit in the bundle every
+// visitor downloads to book an appointment.
+const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy.jsx"));
+const TermsOfService = lazy(() => import("@/pages/TermsOfService.jsx"));
 
 export default function App() {
   return (
@@ -25,6 +32,30 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<PatientLanding />} />
+        <Route
+          path="/privacy"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <PrivacyPolicy />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/terms"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <TermsOfService />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/doctors"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <DoctorsDirectory />
+            </Suspense>
+          }
+        />
         <Route
           path="/doctor"
           element={

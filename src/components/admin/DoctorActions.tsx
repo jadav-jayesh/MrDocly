@@ -21,10 +21,21 @@ export function DoctorActions({ doctorId, doctorName }: { doctorId: string; doct
   };
 
   return (
-    <div className="flex items-center gap-2.5">
-      <Button size="sm" disabled={isPending} onClick={onVerify}>
-        <CheckCircle2 className="size-3.5" aria-hidden />
-        Verify
+    // Labels drop away on phones. These two set the width of the Actions
+    // column for every row in the table — one pending doctor was enough to
+    // push the whole column off a 390px screen — and every other control in
+    // that column is already icon-only there.
+    <div className="flex items-center gap-1.5 sm:gap-2.5">
+      <Button
+        size="sm"
+        className="size-9 px-0 sm:size-auto sm:px-4"
+        disabled={isPending}
+        onClick={onVerify}
+        aria-label={`Verify ${doctorName}`}
+        title="Verify"
+      >
+        <CheckCircle2 className="size-4 sm:size-3.5" aria-hidden />
+        <span className="hidden sm:inline">Verify</span>
       </Button>
       <RejectDoctorDialog doctorId={doctorId} doctorName={doctorName} />
     </div>

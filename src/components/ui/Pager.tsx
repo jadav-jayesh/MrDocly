@@ -63,8 +63,10 @@ export function Pager({
     cn("btn btn-secondary h-9 px-4 text-[0.8125rem]", disabled && "pointer-events-none opacity-50");
 
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3.5">
-      <p className="text-[12.5px] text-ink-muted">
+    <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3.5 sm:px-5">
+      {/* nowrap, or the numbered buttons squeeze this into "Page / 1 of / 16"
+          stacked over three lines on a narrow screen. */}
+      <p className="whitespace-nowrap text-[12.5px] text-ink-muted">
         Page {page} of {totalPages}
       </p>
       <div className="flex items-center gap-1.5">
@@ -73,8 +75,9 @@ export function Pager({
           {variant === "simple" && "Prev"}
         </Link>
 
-        {variant === "numbered" &&
-          pageWindow(page, totalPages).map((item, i) =>
+        {variant === "numbered" && (
+          <span className="hidden items-center gap-1.5 sm:flex">
+            {pageWindow(page, totalPages).map((item, i) =>
             item === "ellipsis" ? (
               <span key={`e${i}`} className="grid size-9 place-items-center text-ink-faint">
                 <MoreHorizontal className="size-3.5" aria-hidden />
@@ -92,7 +95,9 @@ export function Pager({
                 {item}
               </Link>
             ),
-          )}
+            )}
+          </span>
+        )}
 
         <Link
           href={hrefFor(page + 1)}

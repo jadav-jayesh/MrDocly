@@ -11,17 +11,24 @@ export type TableColumn<T> = {
   key: string;
   header: React.ReactNode;
   /** Hide this column below the given breakpoint, matching the existing `hidden ...:table-cell` pattern used across the app's tables. */
-  hideBelow?: "sm" | "md" | "lg";
+  hideBelow?: "sm" | "md" | "lg" | "xl";
   align?: "left" | "right";
   headerClassName?: string;
   cellClassName?: string;
   render: (row: T) => React.ReactNode;
 };
 
+/**
+ * `xl` exists because of the sidebar. It appears at `lg` and takes 240px, so
+ * a viewport of exactly 1024px leaves a table about 784px of room — a column
+ * revealed at `lg` arrives precisely when the space to hold it disappears.
+ * Wide columns should wait for `xl`.
+ */
 const HIDE_BELOW_CLASS: Record<NonNullable<TableColumn<unknown>["hideBelow"]>, string> = {
   sm: "hidden sm:table-cell",
   md: "hidden md:table-cell",
   lg: "hidden lg:table-cell",
+  xl: "hidden xl:table-cell",
 };
 
 /**

@@ -71,7 +71,17 @@ export function UsersTable({
             {user.name}
             {user.id === currentUserId ? <span className="ml-1.5 text-[11px] font-semibold text-brand">(you)</span> : null}
           </p>
-          <p className="text-[12px] text-ink-muted">{user.email}</p>
+          {/* Both of these fold into the name cell on phones rather than
+              claiming columns of their own: three columns plus actions do not
+              fit 390px without wrapping every name onto three lines. The
+              email is detail and simply drops; the verification badge is the
+              reason an admin is on this page, so it moves here instead. */}
+          <p className="hidden text-[12px] text-ink-muted sm:block">{user.email}</p>
+          {user.doctor ? (
+            <span className="mt-1 inline-flex sm:hidden">
+              <StatusBadge status={user.doctor.verificationStatus} />
+            </span>
+          ) : null}
         </>
       ),
     },
@@ -80,12 +90,16 @@ export function UsersTable({
           {
             key: "specialty",
             header: "Specialty",
-            hideBelow: "md",
+            // xl, not md: the sidebar eats 240px from `lg` up, so this column
+            // would arrive exactly when the room for it does not.
+            hideBelow: "xl",
             cellClassName: "text-ink-soft",
             render: (user) => user.doctor?.specialty ?? "—",
           },
           {
             key: "verification",
+            // Shown in the name cell below `sm` — see the comment there.
+            hideBelow: "sm",
             header: "Verification",
             render: (user) => (user.doctor ? <StatusBadge status={user.doctor.verificationStatus} /> : "—"),
           },
@@ -93,6 +107,10 @@ export function UsersTable({
       : []),
     {
       key: "account",
+      // Hidden below `xl`. Something has to give or the Actions column is
+      // clipped mid-icon, and this is the one that repeats what the row's own
+      // actions already say: a deactivated account shows Reactivate.
+      hideBelow: "xl",
       header: "Account",
       render: (user) => <StatusBadge status={user.active ? "active" : "inactive"} />,
     },
@@ -100,6 +118,13 @@ export function UsersTable({
       key: "actions",
       header: "Actions",
       align: "right",
+      // Shrink-to-fit. A table's auto layout was handing this column a share
+      // of the free space rather than just what its icons need — 449px of a
+      // 1440 screen, and twice the User column on a phone, which squeezed
+      // names onto three lines. `w-px` + nowrap is the standard way to say
+      // "as narrow as your content"; the space goes back to User.
+      headerClassName: "w-px whitespace-nowrap",
+      cellClassName: "w-px whitespace-nowrap",
       // Icon-only, ghost by default. A filled red Deactivate on every single
       // row made destruction the loudest thing on the page, on rows where
       // nothing was wrong; the colour now lives on hover, and the one real
@@ -113,7 +138,7 @@ export function UsersTable({
               <DoctorActions doctorId={user.doctor.id} doctorName={user.name} />
             ) : null}
             {user.doctor ? (
-              <Button asChild size="sm" variant="ghost" className="size-9 px-0">
+              <Button asChild size="sm" variant="ghost" className="size-8 px-0 sm:size-9">
                 <Link
                   href={`/admin/doctors/${user.doctor.id}`}
                   aria-label="View doctor details"
@@ -128,7 +153,7 @@ export function UsersTable({
               <Button
                 size="sm"
                 variant="ghost"
-                className="size-9 px-0"
+                className="size-8 px-0 sm:size-9"
                 disabled
                 aria-label="Deactivate account"
                 title="You can't deactivate your own account"
@@ -144,7 +169,7 @@ export function UsersTable({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="size-9 px-0 text-ink-muted hover:bg-danger-soft hover:text-danger"
+                    className="size-8 px-0 text-ink-muted hover:bg-danger-soft hover:text-danger sm:size-9"
                     disabled={isPending}
                     aria-label={`Deactivate ${user.name}`}
                     title="Deactivate"
@@ -162,7 +187,7 @@ export function UsersTable({
               <Button
                 size="sm"
                 variant="ghost"
-                className="size-9 px-0"
+                className="size-8 px-0 sm:size-9"
                 disabled={isPending}
                 onClick={() => onToggle(user)}
                 aria-label={`Reactivate ${user.name}`}
@@ -179,14 +204,14 @@ export function UsersTable({
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+      <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         {/* Live: with search-as-you-type the row count changes while focus
             stays in the input, so it has to be announced rather than just
             silently redrawn. */}
         <p className="text-[13.5px] text-ink-muted" aria-live="polite">
           {users.length} {isDoctorTab ? "doctor(s)" : "admin(s)"}
         </p>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           {/* No hidden role/filter inputs any more — the debounced input
               carries the whole existing query string through, so the tab and
               verification filter survive typing on their own. */}
@@ -201,7 +226,7 @@ export function UsersTable({
             <Select
               value={filter}
               onChange={(e) => onFilterChange(e.target.value)}
-              className="w-auto"
+              className="w-full sm:w-auto"
               aria-label="Filter doctors by verification"
             >
               {USER_FILTERS.map((f) => (

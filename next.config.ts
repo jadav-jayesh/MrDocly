@@ -54,6 +54,9 @@ const landingRewrites = [
   // in-app click is client-side and works either way — so add new landing
   // routes here when they appear.
   { source: "/doctor", destination: `${LANDING_DEV_URL}/doctor` },
+  { source: "/doctors", destination: `${LANDING_DEV_URL}/doctors` },
+  { source: "/privacy", destination: `${LANDING_DEV_URL}/privacy` },
+  { source: "/terms", destination: `${LANDING_DEV_URL}/terms` },
   // The landing calls /api/doctors for its live doctor list; Nginx rewrites
   // that onto this app's public read surface. Same mapping here, or the list
   // is empty locally and full in production.
