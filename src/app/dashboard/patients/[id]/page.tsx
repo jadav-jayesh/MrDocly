@@ -33,7 +33,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
     <div className="mx-auto max-w-8xl space-y-5">
       <Link href="/dashboard/patients" className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-ink-soft hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden />
-        Back to Today&apos;s Patients
+        Back to Appointments
       </Link>
 
       <div className="flex items-center justify-between">

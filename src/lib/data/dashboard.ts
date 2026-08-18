@@ -38,12 +38,19 @@ export async function getDashboardStats(doctorId: string, date: Date) {
   };
 }
 
-export async function getUpcomingAppointments(doctorId: string, date: Date, limit = 5) {
+/**
+ * The next few appointments from this moment on — deliberately NOT day-scoped.
+ * It used to be `getDayRange(date)`, which meant tomorrow's bookings appeared
+ * on no screen in the product until tomorrow; the doctor could not see their
+ * own diary. `payment_pending` is included because a held slot is still time
+ * the doctor has committed.
+ */
+export async function getUpcomingAppointments(doctorId: string, limit = 5) {
   return db.appointment.findMany({
     where: {
       doctorId,
-      scheduledFor: getDayRange(date),
-      status: { in: ["confirmed", "requested"] },
+      scheduledFor: { gte: new Date() },
+      status: { in: ["confirmed", "requested", "payment_pending"] },
     },
     orderBy: { scheduledFor: "asc" },
     take: limit,
