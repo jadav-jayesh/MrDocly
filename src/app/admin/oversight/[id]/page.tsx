@@ -62,7 +62,7 @@ export default async function AdminPatientHistoryPage({
         <StatusBadge status={appointment.status} />
       </div>
 
-      <div className="mx-auto max-w-3xl">
+      <div>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="text-[15px] font-semibold text-ink">Booking History</h2>
           <p className="text-[12.5px] text-ink-muted">
