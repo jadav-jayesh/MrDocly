@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Landmark, ShieldCheck, AlertTriangle } from "lucide-react";
-import { payoutAccountSchema, type PayoutAccountInput } from "@/lib/validation/payouts";
-import { savePayoutAccountAction } from "@/lib/actions/payouts";
+import { Landmark, ShieldCheck, AlertTriangle, Check } from "lucide-react";
+import { payoutAccountSchema, describePayoutAccount, type PayoutAccountInput } from "@/lib/validation/payouts";
+import { savePayoutAccountAction, setPrimaryPayoutAccountAction } from "@/lib/actions/payouts";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, FieldLabel, FieldError } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
@@ -12,16 +12,22 @@ import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 
 type Account = {
+  id: string;
   method: string;
   accountHolderName: string;
   accountNumber: string | null;
   ifsc: string | null;
   upiVpa: string | null;
+  isPrimary: boolean;
   status: string;
-} | null;
+};
+
+const EMPTY = { accountHolderName: "", accountNumber: "", ifsc: "", upiVpa: "" };
 
 /**
- * Where the doctor's payouts are sent.
+ * Where the doctor's payouts are sent. A doctor can keep a bank account AND a
+ * UPI ID on file; one of them is marked as the destination the next transfer
+ * uses, and each is verified by an admin separately.
  *
  * Not react-hook-form, unlike the other forms in this app: the validity rules
  * are conditional on the chosen method (bank wants an account + IFSC, UPI
@@ -29,23 +35,38 @@ type Account = {
  * static shape fights you. The zod schema is shared with the action either
  * way, so the server still validates the same rules.
  */
-export function PayoutAccountCard({ account }: { account: Account }) {
-  const [method, setMethod] = useState<"bank" | "upi">(account?.method === "upi" ? "upi" : "bank");
+export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
+  const bank = accounts.find((a) => a.method === "bank") ?? null;
+  const upi = accounts.find((a) => a.method === "upi") ?? null;
+
+  const [method, setMethod] = useState<"bank" | "upi">(
+    // Opens on whichever destination is live, so the common visit — "check
+    // where my money goes" — needs no clicks.
+    upi?.isPrimary && !bank?.isPrimary ? "upi" : "bank",
+  );
+  const editing = method === "bank" ? bank : upi;
+
   const [values, setValues] = useState({
-    accountHolderName: account?.accountHolderName ?? "",
-    accountNumber: account?.accountNumber ?? "",
-    ifsc: account?.ifsc ?? "",
-    upiVpa: account?.upiVpa ?? "",
+    bank: bank
+      ? { ...EMPTY, accountHolderName: bank.accountHolderName, accountNumber: bank.accountNumber ?? "", ifsc: bank.ifsc ?? "" }
+      : EMPTY,
+    upi: upi ? { ...EMPTY, accountHolderName: upi.accountHolderName, upiVpa: upi.upiVpa ?? "" } : EMPTY,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
 
-  const set = (key: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setValues((current) => ({ ...current, [key]: e.target.value }));
+  const current = values[method];
+  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setValues((all) => ({ ...all, [method]: { ...all[method], [key]: e.target.value } }));
+
+  const switchTo = (next: "bank" | "upi") => {
+    setMethod(next);
+    setErrors({});
+  };
 
   const onSave = () => {
-    const input: PayoutAccountInput = { method, ...values };
+    const input: PayoutAccountInput = { method, ...current };
     const parsed = payoutAccountSchema.safeParse(input);
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -61,13 +82,27 @@ export function PayoutAccountCard({ account }: { account: Account }) {
     startTransition(async () => {
       const result = await savePayoutAccountAction(input);
       if (result.success) {
-        push({ title: "Payout account saved", description: "An admin will verify it before the next payout.", variant: "success" });
+        push({
+          title: method === "bank" ? "Bank account saved" : "UPI ID saved",
+          description: "An admin will verify it before the next payout.",
+          variant: "success",
+        });
       } else {
         setErrors(result.fieldErrors ?? {});
         if (!result.fieldErrors) push({ title: "Couldn't save", description: result.error, variant: "error" });
       }
     });
   };
+
+  const onSetPrimary = (accountId: string) => {
+    startTransition(async () => {
+      const result = await setPrimaryPayoutAccountAction(accountId);
+      if (result.success) push({ title: "Payout destination updated", variant: "success" });
+      else push({ title: "Couldn't switch destination", description: result.error, variant: "error" });
+    });
+  };
+
+  const primary = accounts.find((a) => a.isPrimary) ?? null;
 
   return (
     <Card>
@@ -77,14 +112,59 @@ export function PayoutAccountCard({ account }: { account: Account }) {
             <Landmark className="size-[18px]" aria-hidden strokeWidth={2} />
           </span>
           <div>
-            <h2 className="text-[15px] font-semibold text-ink">Payout account</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">Where your earnings are transferred.</p>
+            <h2 className="text-[15px] font-semibold text-ink">Payout accounts</h2>
+            <p className="mt-0.5 text-[13px] text-ink-muted">
+              {primary
+                ? `Earnings are transferred to your ${primary.method === "bank" ? "bank account" : "UPI ID"}.`
+                : "Add a bank account or a UPI ID to receive your earnings."}
+            </p>
           </div>
         </div>
-        {account ? <StatusBadge status={account.status} /> : null}
+        {editing ? <StatusBadge status={editing.status} /> : null}
       </div>
 
-      {account?.status === "unverified" ? (
+      {/* Both destinations at a glance, and the switch between them. Shown
+          only once there are two: with one account the primary flag is not a
+          choice anyone has to make. */}
+      {accounts.length > 1 ? (
+        <div className="grid gap-2.5 border-b border-border px-5 py-4 sm:grid-cols-2">
+          {accounts.map((account) => (
+            <div
+              key={account.id}
+              className={cn(
+                "rounded-xl border p-3",
+                account.isPrimary ? "border-brand bg-brand-soft/40" : "border-border",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-semibold text-ink">
+                  {account.method === "bank" ? "Bank account" : "UPI"}
+                </p>
+                <StatusBadge status={account.status} />
+              </div>
+              <p className="mt-1 text-[12.5px] text-ink-muted">{describePayoutAccount(account)}</p>
+              {account.isPrimary ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-brand">
+                  <Check className="size-3.5" aria-hidden />
+                  Payouts go here
+                </p>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="mt-2"
+                  disabled={isPending}
+                  onClick={() => onSetPrimary(account.id)}
+                >
+                  Send payouts here
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {editing?.status === "unverified" ? (
         <div className="flex gap-2.5 border-b border-border bg-warning-soft/50 px-5 py-3">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <p className="text-[12.5px] text-ink-soft">
@@ -93,7 +173,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
           </p>
         </div>
       ) : null}
-      {account?.status === "verified" ? (
+      {editing?.status === "verified" ? (
         <div className="flex gap-2.5 border-b border-border bg-success-soft/40 px-5 py-3">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
           <p className="text-[12.5px] text-ink-soft">
@@ -109,7 +189,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
             <button
               key={option}
               type="button"
-              onClick={() => setMethod(option)}
+              onClick={() => switchTo(option)}
               aria-pressed={method === option}
               className={cn(
                 "rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors",
@@ -126,7 +206,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
             <FieldLabel htmlFor="accountHolderName" required>Account holder name</FieldLabel>
             <Input
               id="accountHolderName"
-              value={values.accountHolderName}
+              value={current.accountHolderName}
               onChange={set("accountHolderName")}
               aria-invalid={!!errors.accountHolderName}
             />
@@ -143,7 +223,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
                 <Input
                   id="accountNumber"
                   inputMode="numeric"
-                  value={values.accountNumber}
+                  value={current.accountNumber}
                   onChange={set("accountNumber")}
                   aria-invalid={!!errors.accountNumber}
                 />
@@ -155,7 +235,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
                   id="ifsc"
                   placeholder="HDFC0001234"
                   className="uppercase"
-                  value={values.ifsc}
+                  value={current.ifsc}
                   onChange={set("ifsc")}
                   aria-invalid={!!errors.ifsc}
                 />
@@ -168,7 +248,7 @@ export function PayoutAccountCard({ account }: { account: Account }) {
               <Input
                 id="upiVpa"
                 placeholder="name@okhdfcbank"
-                value={values.upiVpa}
+                value={current.upiVpa}
                 onChange={set("upiVpa")}
                 aria-invalid={!!errors.upiVpa}
               />
@@ -180,7 +260,15 @@ export function PayoutAccountCard({ account }: { account: Account }) {
 
       <div className="flex justify-end border-t border-border px-5 py-4">
         <Button size="sm" disabled={isPending} onClick={onSave}>
-          {isPending ? "Saving…" : account ? "Update account" : "Save account"}
+          {isPending
+            ? "Saving…"
+            : editing
+              ? method === "bank"
+                ? "Update bank account"
+                : "Update UPI ID"
+              : method === "bank"
+                ? "Save bank account"
+                : "Save UPI ID"}
         </Button>
       </div>
     </Card>

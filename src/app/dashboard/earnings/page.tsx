@@ -212,7 +212,7 @@ export default async function EarningsPage() {
         />
       </div>
 
-      <PayoutAccountCard account={earnings.account} />
+      <PayoutAccountCard accounts={earnings.accounts} />
 
       <Card className="overflow-hidden">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">

@@ -28,12 +28,16 @@ function fieldErrorsFrom(issues: { path: PropertyKey[]; message: string }[]) {
 }
 
 /**
- * A doctor setting or changing where their money goes.
+ * A doctor setting or changing one of their payout destinations.
  *
- * Any change resets `status` to "unverified", including a change made minutes
- * after an admin approved the previous one. That's the point: an approval is
- * of a specific destination, not of the doctor, so a swapped account must not
- * inherit the old one's blessing and receive the next transfer unchecked.
+ * Keyed on (doctor, method): a doctor can hold one bank account and one UPI
+ * ID at once, and saving one never disturbs the other.
+ *
+ * Any change resets that account's `status` to "unverified", including a
+ * change made minutes after an admin approved it. That's the point: an
+ * approval is of a specific destination, not of the doctor, so swapped
+ * details must not inherit the old blessing and receive the next transfer
+ * unchecked.
  */
 export async function savePayoutAccountAction(input: unknown): Promise<ActionResult> {
   const user = await requireDoctor();
@@ -44,7 +48,6 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
   const data = parsed.data;
 
   const account = {
-    method: data.method,
     accountHolderName: data.accountHolderName,
     accountNumber: data.method === "bank" ? data.accountNumber : null,
     ifsc: data.method === "bank" ? data.ifsc : null,
@@ -54,10 +57,28 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
     verifiedById: null,
   };
 
-  await db.doctorPayoutAccount.upsert({
-    where: { doctorId: user.doctorId },
-    create: { doctorId: user.doctorId, ...account },
-    update: account,
+  await db.$transaction(async (tx) => {
+    // The first destination a doctor saves becomes the primary one, so a
+    // doctor who only ever adds one never has to make a choice they don't
+    // know they are being offered.
+    const existingCount = await tx.doctorPayoutAccount.count({ where: { doctorId: user.doctorId } });
+    const existing = await tx.doctorPayoutAccount.findUnique({
+      where: { doctorId_method: { doctorId: user.doctorId, method: data.method } },
+      select: { isPrimary: true },
+    });
+
+    await tx.doctorPayoutAccount.upsert({
+      where: { doctorId_method: { doctorId: user.doctorId, method: data.method } },
+      create: {
+        doctorId: user.doctorId,
+        method: data.method,
+        isPrimary: existingCount === 0,
+        ...account,
+      },
+      // isPrimary is left alone on update — editing your bank details is not
+      // a statement about where the money should go.
+      update: { ...account, isPrimary: existing?.isPrimary ?? false },
+    });
   });
 
   await logAudit({
@@ -75,15 +96,53 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
   return { success: true };
 }
 
-/** Admin approving (or rejecting) a destination. Until this happens, no payout can be created for that doctor. */
-export async function reviewPayoutAccountAction(doctorId: string, approve: boolean): Promise<ActionResult> {
+/**
+ * A doctor choosing which of their saved destinations the next payout goes
+ * to. Verification status is untouched: which account is primary and whether
+ * an admin has approved it are separate questions, and createPayoutAction
+ * checks both.
+ */
+export async function setPrimaryPayoutAccountAction(accountId: string): Promise<ActionResult> {
+  const user = await requireDoctor();
+
+  const account = await db.doctorPayoutAccount.findUnique({ where: { id: accountId } });
+  // Ownership check, not a nicety: without it any doctor could re-point
+  // another doctor's payouts by guessing an id.
+  if (!account || account.doctorId !== user.doctorId) {
+    return { success: false, error: "Payout account not found." };
+  }
+
+  await db.$transaction([
+    db.doctorPayoutAccount.updateMany({
+      where: { doctorId: user.doctorId },
+      data: { isPrimary: false },
+    }),
+    db.doctorPayoutAccount.update({ where: { id: accountId }, data: { isPrimary: true } }),
+  ]);
+
+  await logAudit({
+    actorUserId: user.id,
+    action: "payout_account.set_primary",
+    resourceType: "DoctorPayoutAccount",
+    resourceId: accountId,
+    ipAddress: await getClientIp(),
+    metadata: { method: account.method },
+  });
+
+  revalidatePath("/dashboard/earnings");
+  revalidatePath("/admin/payouts");
+  return { success: true };
+}
+
+/** Admin approving (or rejecting) one destination. Until the PRIMARY one is approved, no payout can be created for that doctor. */
+export async function reviewPayoutAccountAction(accountId: string, approve: boolean): Promise<ActionResult> {
   const admin = await requireAdmin();
 
-  const account = await db.doctorPayoutAccount.findUnique({ where: { doctorId } });
-  if (!account) return { success: false, error: "This doctor hasn't added a payout account yet." };
+  const account = await db.doctorPayoutAccount.findUnique({ where: { id: accountId } });
+  if (!account) return { success: false, error: "That payout account no longer exists." };
 
   await db.doctorPayoutAccount.update({
-    where: { doctorId },
+    where: { id: accountId },
     data: {
       status: approve ? "verified" : "rejected",
       verifiedAt: approve ? new Date() : null,
@@ -95,13 +154,14 @@ export async function reviewPayoutAccountAction(doctorId: string, approve: boole
     actorUserId: admin.id,
     action: approve ? "payout_account.verify" : "payout_account.reject",
     resourceType: "DoctorPayoutAccount",
-    resourceId: doctorId,
+    resourceId: accountId,
     ipAddress: await getClientIp(),
-    metadata: { method: account.method },
+    metadata: { method: account.method, doctorId: account.doctorId },
   });
 
   revalidatePath("/admin/payouts");
-  revalidatePath(`/admin/doctors/${doctorId}`);
+  revalidatePath("/dashboard/earnings");
+  revalidatePath(`/admin/doctors/${account.doctorId}`);
   return { success: true };
 }
 
@@ -114,11 +174,15 @@ export async function createPayoutAction(doctorId: string): Promise<ActionResult
   const admin = await requireAdmin();
 
   const [account, settings] = await Promise.all([
-    db.doctorPayoutAccount.findUnique({ where: { doctorId } }),
+    // The PRIMARY account specifically: a doctor with a verified bank account
+    // who has since pointed payouts at an unverified UPI ID must not pass
+    // this gate on the strength of the account the money isn't going to.
+    db.doctorPayoutAccount.findFirst({ where: { doctorId, isPrimary: true } }),
     db.platformSettings.findUnique({ where: { id: "default" } }),
   ]);
-  if (account?.status !== "verified") {
-    return { success: false, error: "This doctor has no verified payout account." };
+  if (!account) return { success: false, error: "This doctor hasn't chosen a payout destination yet." };
+  if (account.status !== "verified") {
+    return { success: false, error: "This doctor's payout destination isn't verified." };
   }
 
   const entries = await db.earningEntry.findMany({
