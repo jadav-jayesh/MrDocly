@@ -143,8 +143,12 @@ export function PatientHistory({
             </div>
           </div>
 
-          <CardContent className="space-y-4">
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {/* Two columns once there's room for them. The timeline is the tall
+              element and the meta is the short one, so stacking them at full
+              page width leaves the whole right half of the card empty. */}
+          <CardContent className="grid gap-4 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:gap-8">
+            <div className="space-y-4">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2">
               {[
                 ["Token", entry.tokenNumber > 0 ? `#${entry.tokenNumber}` : "—"],
                 ["Fee", entry.fee > 0 ? `₹${entry.fee.toLocaleString("en-IN")}` : "—"],
@@ -170,21 +174,22 @@ export function PatientHistory({
               ))}
             </dl>
 
-            <div className="border-t border-border pt-4">
+              {consultationHref && entry.consultation ? (
+                <Link
+                  href={consultationHref(entry.id)}
+                  className="inline-block text-[13px] font-medium text-brand hover:underline"
+                >
+                  View consultation notes →
+                </Link>
+              ) : null}
+            </div>
+
+            <div className="border-t border-border pt-4 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
               <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                 Activity
               </p>
               <AppointmentTimeline entry={entry} />
             </div>
-
-            {consultationHref && entry.consultation ? (
-              <Link
-                href={consultationHref(entry.id)}
-                className="inline-block text-[13px] font-medium text-brand hover:underline"
-              >
-                View consultation notes →
-              </Link>
-            ) : null}
           </CardContent>
         </Card>
       ))}

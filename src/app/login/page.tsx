@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Mail, MessageCircle, Stethoscope, ShieldCheck } from "lucide-react";
+import { Mail, MessageCircle, ShieldCheck } from "lucide-react";
 import { getPlatformSettings } from "@/lib/data/settings";
 import { AuthSplit, AuthBadge } from "@/components/auth/AuthSplit";
 import { LoginForm } from "./LoginForm";
@@ -13,18 +13,21 @@ export default async function LoginPage() {
 
   return (
     <AuthSplit
-      pill={
-        <>
-          Welcome back <span aria-hidden>👋</span>
-        </>
-      }
+      pill="Welcome back"
       heading={
         <>
-          Hello, doctor
-          <Stethoscope className="size-8 shrink-0 text-brand" aria-hidden strokeWidth={2} />
+          {/* Deliberately NOT the landing hero's line (`hero` in
+              landing/src/data/content.js). That page sells the booking to
+              patients; this one is the doctor's workspace, so it picks up
+              where the booking leaves off. */}
+          <span className="block">Everything after</span>
+          <span className="block">the booking</span>
+          <span className="block">
+            happens <span className="text-brand-light">here.</span>
+          </span>
         </>
       }
-      subheading="Your patients are already booking on WhatsApp. Sign in to see who's next."
+      subheading="WhatsApp takes the booking and the payment. This panel runs the queue, the consultation and what you're owed."
     >
       <AuthBadge icon={ShieldCheck} />
 

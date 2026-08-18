@@ -1,33 +1,38 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { Play, X, Users, Eye } from "lucide-react";
 import type { Appointment } from "@prisma/client";
-import { PATIENT_STATUS_FILTERS } from "@/lib/constants/patients";
 import { startConsultationAction, cancelAppointmentAction } from "@/lib/actions/appointments";
-import { Select } from "@/components/ui/Field";
+import { isFutureDay } from "@/lib/appointment-range";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import Link from "next/link";
 
-const ACTIONABLE = new Set(["confirmed", "in_consultation"]);
-
-export function PatientsTable({ appointments }: { appointments: Appointment[] }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+/**
+ * The rows only. Filters, count and pagination are rendered by the page
+ * around this — they are plain links/selects that write to the URL and have
+ * no reason to ship as client JavaScript.
+ */
+export function PatientsTable({
+  appointments,
+  showDate = false,
+}: {
+  appointments: Appointment[];
+  /** Prefixes the day to each time when the list can span more than one date. */
+  showDate?: boolean;
+}) {
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
 
-  const status = searchParams.get("status") ?? "active";
-
-  const onFilterChange = (value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("status", value);
-    router.push(`/dashboard/patients?${params.toString()}`);
-  };
+  const formatWhen = (value: Date) =>
+    new Date(value).toLocaleString("en-IN", {
+      ...(showDate ? { day: "numeric" as const, month: "short" as const } : {}),
+      hour: "numeric",
+      minute: "2-digit",
+    });
 
   const onStart = (id: string) => {
     startTransition(async () => {
@@ -72,11 +77,15 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
                 column is hidden — it is how a doctor calls the next patient. */}
             <span className="text-[12px] font-bold tabular-nums text-brand sm:hidden">#{appt.tokenNumber}</span>
             {appt.patientName}
+            {/* Walk-ins never went through a slot, so their time is when they
+                arrived, not a time anyone agreed to — worth saying on the row
+                rather than leaving the doctor to infer it. */}
+            {appt.source === "walkin" ? (
+              <span className="badge bg-surface-sunken text-ink-muted ring-1 ring-border-strong">Walk-in</span>
+            ) : null}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
-            <span className="text-[12px] tabular-nums text-ink-muted">
-              {new Date(appt.scheduledFor).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
-            </span>
+            <span className="text-[12px] tabular-nums text-ink-muted">{formatWhen(appt.scheduledFor)}</span>
             <StatusBadge status={appt.status} />
           </span>
         </>
@@ -101,9 +110,9 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
     {
       key: "time",
       hideBelow: "sm",
-      header: "Time",
+      header: showDate ? "When" : "Time",
       cellClassName: "tabular-nums text-ink-soft",
-      render: (appt) => new Date(appt.scheduledFor).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }),
+      render: (appt) => formatWhen(appt.scheduledFor),
     },
     {
       key: "status",
@@ -129,7 +138,10 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
               <span className="hidden sm:inline">Details</span>
             </Link>
           </Button>
-          {ACTIONABLE.has(appt.status) && appt.status === "confirmed" ? (
+          {/* Not offered for a later date — the server refuses it too
+              (startConsultationAction), this just avoids showing a button
+              whose only outcome is an error toast. */}
+          {appt.status === "confirmed" && !isFutureDay(appt.scheduledFor) ? (
             <Button size="sm" disabled={isPending} onClick={() => onStart(appt.id)}>
               <Play className="size-3.5" aria-hidden />
               Start
@@ -159,31 +171,13 @@ export function PatientsTable({ appointments }: { appointments: Appointment[] })
   ];
 
   return (
-    <div className="card overflow-hidden">
-      <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <p className="text-[13.5px] text-ink-muted">{appointments.length} appointment(s)</p>
-        <Select
-          value={status}
-          onChange={(e) => onFilterChange(e.target.value)}
-          className="w-full sm:w-auto"
-          aria-label="Filter by status"
-        >
-          {PATIENT_STATUS_FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      <Table
-        columns={columns}
-        rows={appointments}
-        rowKey={(a) => a.id}
-        emptyMessage="No appointments match this filter."
-        emptyIcon={Users}
-        bare
-      />
-    </div>
+    <Table
+      columns={columns}
+      rows={appointments}
+      rowKey={(a) => a.id}
+      emptyMessage="No appointments match these filters."
+      emptyIcon={Users}
+      bare
+    />
   );
 }
