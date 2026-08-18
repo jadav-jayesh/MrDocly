@@ -137,7 +137,16 @@ function isAcknowledgment(text: string) {
 
 function isFreshStartTrigger(text: string) {
   const trimmed = text.trim().toLowerCase().replace(/[!.?]+$/, "");
-  return GREETING_TRIGGERS.includes(trimmed);
+  if (GREETING_TRIGGERS.includes(trimmed)) return true;
+  // wa.me / QR deep-links prefill a whole sentence, e.g.
+  // "Hi MrDocly 👋 Let's book my appointment!" or "Hi MrDocly, I'd like to book
+  // an appointment with Dr. X." Those aren't exact greetings, so match booking
+  // intent too — otherwise a scanned QR falls back to the menu nudge instead of
+  // opening the Flow. Emoji/punctuation are stripped to plain words first.
+  const words = trimmed.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (words.startsWith("hi mrdocly") || words.startsWith("hello mrdocly")) return true;
+  if (/\bbook\b/.test(words) && /\bappointment\b/.test(words)) return true;
+  return false;
 }
 
 function languageToSuffix(language: string): "EN" | "HI" | "GU" {
