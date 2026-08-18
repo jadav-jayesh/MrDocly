@@ -6,7 +6,13 @@ const db = new PrismaClient();
 const ARGON2_OPTIONS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
 function todayAt(hours: number, minutes: number): Date {
+  return dayOffsetAt(0, hours, minutes);
+}
+
+/** `dayOffset` days from today at a local wall-clock time — negative for the past. */
+function dayOffsetAt(dayOffset: number, hours: number, minutes: number): Date {
   const d = new Date();
+  d.setDate(d.getDate() + dayOffset);
   d.setHours(hours, minutes, 0, 0);
   return d;
 }
@@ -297,6 +303,45 @@ async function main() {
       scheduledFor: todayAt(10, 0),
       fee: 600,
       status: "cancelled",
+    },
+  });
+
+  // Off-today bookings, so the Appointments page's date ranges have
+  // something to show on a fresh install: the doctor's diary is not just
+  // "today", and a seed that only ever writes today's date makes the future
+  // and past views look broken when they are in fact empty.
+  await db.appointment.create({
+    data: {
+      doctorId,
+      patientName: "Vikram Desai",
+      patientPhone: "+919810012350",
+      patientAge: 57,
+      patientGender: "Male",
+      chiefComplaint: "Post-angioplasty follow-up",
+      tokenNumber: 1,
+      scheduledFor: dayOffsetAt(1, 11, 0),
+      fee: 600,
+      status: "confirmed",
+      source: "whatsapp",
+    },
+  });
+
+  await db.appointment.create({
+    data: {
+      doctorId,
+      patientName: "Sunita Rao",
+      patientPhone: "+919810012351",
+      patientAge: 44,
+      patientGender: "Female",
+      chiefComplaint: "Ankle swelling",
+      tokenNumber: 1,
+      // Cancelled, and last week: this row exists only in the Appointments
+      // page's past view — it never produced a consultation, so the
+      // consultation history cannot show it.
+      scheduledFor: dayOffsetAt(-7, 10, 0),
+      fee: 600,
+      status: "cancelled",
+      source: "whatsapp",
     },
   });
 

@@ -6,6 +6,9 @@ import { requireDoctor } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { recordAppointmentEvent } from "@/lib/data/appointment-events";
 import { initiateRefundIfPaid } from "@/lib/refunds";
+import { isFutureDay } from "@/lib/appointment-range";
+import { walkInSchema } from "@/lib/validation/appointments";
+import { normalizeWaNumber } from "@/lib/whatsapp-link";
 import { getClientIp } from "@/lib/request-info";
 import type { ActionResult } from "@/lib/actions/types";
 
@@ -31,6 +34,12 @@ export async function startConsultationAction(appointmentId: string): Promise<Ac
   const user = await requireDoctor();
   const appointment = await loadOwnedAppointment(appointmentId, user.doctorId);
   if (!appointment) return { success: false, error: "Appointment not found." };
+  // The appointments list shows future bookings now, so this is reachable in a
+  // way it never used to be — starting tomorrow's visit today would move it out
+  // of tomorrow's queue and open a draft consultation against the wrong day.
+  if (isFutureDay(appointment.scheduledFor)) {
+    return { success: false, error: "This appointment is on a later date." };
+  }
 
   const ipAddress = await getClientIp();
 
@@ -188,4 +197,100 @@ export async function callNextPatientAction(): Promise<ActionResult> {
   if (!next) return { success: false, error: "No one is waiting." };
 
   return startConsultationAction(next.id);
+}
+
+/**
+ * A patient who turned up at the clinic without booking — the common case
+ * this product had no answer for: every appointment row until now came from
+ * the WhatsApp Flow, so a walk-in existed nowhere, got no token, and left no
+ * consultation record.
+ *
+ * Deliberate choices:
+ * - `scheduledFor` is NOW. A walk-in is not a slot booking, so it is not
+ *   capacity-checked against the doctor's availability sessions (they are
+ *   standing in the room; the doctor decides whether to see them). It sorts
+ *   into the queue at the point they arrived.
+ * - Status is `confirmed`, not `requested` — the doctor is the one entering
+ *   it, so there is nobody left to confirm it.
+ * - Cash at the desk is NOT run through the earnings ledger: no EarningEntry,
+ *   no commission. That ledger means "money MrDocly actually handled", and a
+ *   payout must never be computed from rupees the platform never received.
+ *   `fee` is still stamped, so the visit is not recorded as free.
+ */
+export async function addWalkInAction(input: unknown): Promise<ActionResult> {
+  const user = await requireDoctor();
+
+  const parsed = walkInSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? "Check the highlighted fields." };
+  }
+
+  const doctor = await db.doctor.findUnique({
+    where: { id: user.doctorId },
+    select: { consultationFee: true, slotMinutes: true },
+  });
+  if (!doctor) return { success: false, error: "Doctor profile not found." };
+
+  // Stored digits-only, matching what the WhatsApp webhook writes, so a
+  // walk-in today and a WhatsApp booking next month resolve to ONE patient
+  // history rather than two.
+  const patientPhone = normalizeWaNumber(parsed.data.patientPhone);
+  const scheduledFor = new Date();
+
+  const dayStart = new Date(scheduledFor);
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+
+  const appointment = await db.$transaction(async (tx) => {
+    // Token is the chronological rank among today's live appointments — the
+    // same rule confirmFlowBooking uses, so a walk-in arriving mid-clinic
+    // gets the number the doctor would call it by, not "one more than the
+    // biggest so far".
+    const earlierToday = await tx.appointment.count({
+      where: {
+        doctorId: user.doctorId,
+        scheduledFor: { gte: dayStart, lte: scheduledFor },
+        status: { not: "cancelled" },
+      },
+    });
+
+    return tx.appointment.create({
+      data: {
+        doctorId: user.doctorId,
+        patientName: parsed.data.patientName,
+        patientPhone,
+        patientAge: parsed.data.patientAge ?? null,
+        patientGender: parsed.data.patientGender || null,
+        chiefComplaint: parsed.data.chiefComplaint || null,
+        scheduledFor,
+        slotMinutes: doctor.slotMinutes,
+        tokenNumber: earlierToday + 1,
+        fee: doctor.consultationFee,
+        source: "walkin",
+        status: "confirmed",
+      },
+    });
+  });
+
+  await recordAppointmentEvent({
+    appointmentId: appointment.id,
+    type: "booked",
+    actor: "doctor",
+    actorUserId: user.id,
+    detail: { source: "walkin", scheduledFor },
+  });
+
+  await logAudit({
+    actorUserId: user.id,
+    action: "appointment.walkin",
+    resourceType: "Appointment",
+    resourceId: appointment.id,
+    ipAddress: await getClientIp(),
+  });
+
+  revalidatePath("/dashboard/queue");
+  revalidatePath("/dashboard/patients");
+  revalidatePath("/dashboard");
+  return { success: true };
 }
