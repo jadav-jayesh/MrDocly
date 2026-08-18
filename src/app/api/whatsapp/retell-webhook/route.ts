@@ -167,8 +167,20 @@ export async function POST(request: Request) {
 
   const payload = JSON.parse(rawBody) as WhatsAppWebhookPayload;
   const messages = payload.entry?.flatMap((e) => e.changes?.flatMap((c) => c.value?.messages ?? []) ?? []) ?? [];
+  // The WhatsApp-set display name arrives alongside the message (value.contacts)
+  // — the only place we ever learn it — keyed by wa_id.
+  const nameByPhone = new Map(
+    (payload.entry?.flatMap((e) => e.changes?.flatMap((c) => c.value?.contacts ?? []) ?? []) ?? [])
+      .filter((c) => c.profile?.name?.trim())
+      .map((c) => [c.wa_id, c.profile!.name!.trim()] as const),
+  );
 
   for (const message of messages) {
+    // Remember the sender's profile name so the booking Flow prefills it. Done
+    // before dispatch so it survives the fresh-start reset in the handler.
+    const senderName = nameByPhone.get(message.from);
+    if (senderName) await rememberProfileName(message.from, senderName);
+
     // A completed WhatsApp Flow arrives as its own distinct message shape —
     // must be handled before the generic text extraction below.
     if (message.type === "interactive" && message.interactive?.nfm_reply) {
@@ -297,7 +309,9 @@ async function handleIncomingText(patientPhone: string, text: string) {
   }
 
   if (presetDoctor || isFreshStartTrigger(text)) {
-    await db.retellWhatsAppSession.delete({ where: { patientPhone } }).catch(() => {});
+    // Reset the language for a fresh booking but keep the row — profileName
+    // lives here and must survive a "hi" restart so the Flow can still prefill it.
+    await db.retellWhatsAppSession.updateMany({ where: { patientPhone }, data: { language: null } }).catch(() => {});
     try {
       await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
         bodyText: presetDoctor
@@ -363,6 +377,24 @@ async function handleDirectReschedule(patientPhone: string, appointmentId: strin
 // required chatId; the Retell relay itself isn't wired up in this port.
 const NO_CHAT_YET = "__none__";
 
+/**
+ * Persist the patient's WhatsApp display name on their session so the booking
+ * Flow can prefill `patient_name`. Upsert (not update) because the row may not
+ * exist yet — a first-time patient hasn't picked a language — and creating it
+ * early is harmless: language stays null until they choose one.
+ */
+async function rememberProfileName(patientPhone: string, name: string) {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  await db.retellWhatsAppSession
+    .upsert({
+      where: { patientPhone },
+      create: { patientPhone, chatId: NO_CHAT_YET, profileName: trimmed },
+      update: { profileName: trimmed },
+    })
+    .catch(() => {});
+}
+
 async function handleFlowCompletion(patientPhone: string, responseJson: string) {
   const data = JSON.parse(responseJson) as Record<string, unknown>;
   const language = typeof data.language === "string" ? data.language : null;
@@ -409,6 +441,10 @@ async function handleBookingCompletion(patientPhone: string, data: Record<string
   const patientName = typeof data.patient_name === "string" ? data.patient_name : null;
   const doctorId = typeof data.doctor_choice === "string" ? data.doctor_choice : null;
   if (!patientName || !doctorId) return;
+
+  // Remember the name the patient actually entered, so their next booking
+  // prefills it even if WhatsApp never sent us a contact display name.
+  await rememberProfileName(patientPhone, patientName);
 
   const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
   if (!doctor) {

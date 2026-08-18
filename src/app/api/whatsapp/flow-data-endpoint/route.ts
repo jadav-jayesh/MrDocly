@@ -35,6 +35,18 @@ function normalizeDoctorName(name: string): string {
   return withoutTitle ? `Dr. ${withoutTitle}` : name.trim();
 }
 
+/**
+ * WhatsApp identifies the patient by wa_id, which carries the country code
+ * (e.g. 91XXXXXXXXXX). The Flow's phone field validates a 10-digit local
+ * number, so prefilling the raw wa_id (12 digits) fails. Prefill the last 10
+ * digits; the booking itself still stores the full wa_id (flow_token) for
+ * messaging.
+ */
+function toLocalPhone(waId: string): string {
+  const digits = (waId ?? "").replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
 /** No-op passthrough — dynamic (DB-sourced) text isn't translated in this port; only the static Flow copy is. */
 async function localize(text: string, _lang: Lang): Promise<string> {
   return text;
@@ -601,7 +613,7 @@ async function handleAction(flowRequest: ReturnType<typeof decryptFlowRequest>["
           language,
           preset_doctor_id: presetDoctorId,
           patient_name: session?.profileName ?? "",
-          patient_phone: patientPhone,
+          patient_phone: toLocalPhone(patientPhone),
         },
       };
     }
