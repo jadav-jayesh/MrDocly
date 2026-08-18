@@ -124,6 +124,7 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
         rating={doctor.rating}
         reviewCount={doctor.reviewCount}
         photoUrl={doctor.photoUrl}
+        photoDoctorId={doctor.id}
       />
 
       <FormColumn>

@@ -9,6 +9,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 import { addDoctorSchema, adminProfileSchema, inviteAdminSchema } from "@/lib/validation/users";
+import { defaultDoctorAvatar } from "@/lib/avatar";
 import type { ActionResult } from "@/lib/actions/types";
 
 const TEMP_PASSWORD_CHARS = {
@@ -225,6 +226,7 @@ export async function addDoctorAction(
           verifiedAt: now,
           reviewedAt: now,
           reviewedById: admin.id,
+          photoUrl: defaultDoctorAvatar(data.name),
         },
       },
     },

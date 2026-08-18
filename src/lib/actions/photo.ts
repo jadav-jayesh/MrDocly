@@ -4,7 +4,7 @@ import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireDoctorAccount } from "@/lib/auth/guards";
+import { requireDoctorAccount, requireAdmin } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
 
@@ -24,7 +24,20 @@ const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "doctors");
 type PhotoActionResult = { success: true; photoUrl: string } | { success: false; error: string };
 
 export async function updateProfilePhotoAction(formData: FormData): Promise<PhotoActionResult> {
-  const user = await requireDoctorAccount();
+  // Admin path: a "doctorId" field means an admin is setting someone else's
+  // photo from /admin/doctors/[id]. Otherwise it's a doctor editing their own.
+  const targetDoctorId = formData.get("doctorId");
+  let doctorId: string;
+  let actorUserId: string;
+  if (typeof targetDoctorId === "string" && targetDoctorId) {
+    const admin = await requireAdmin();
+    doctorId = targetDoctorId;
+    actorUserId = admin.id;
+  } else {
+    const user = await requireDoctorAccount();
+    doctorId = user.doctorId;
+    actorUserId = user.id;
+  }
 
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0) {
@@ -38,14 +51,14 @@ export async function updateProfilePhotoAction(formData: FormData): Promise<Phot
     return { success: false, error: "Image must be under 3MB." };
   }
 
-  const doctor = await db.doctor.findUniqueOrThrow({ where: { id: user.doctorId }, select: { photoUrl: true } });
+  const doctor = await db.doctor.findUniqueOrThrow({ where: { id: doctorId }, select: { photoUrl: true } });
 
-  const filename = `${user.doctorId}-${Date.now()}.${ext}`;
+  const filename = `${doctorId}-${Date.now()}.${ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, filename), Buffer.from(await file.arrayBuffer()));
 
   const photoUrl = `/uploads/doctors/${filename}`;
-  await db.doctor.update({ where: { id: user.doctorId }, data: { photoUrl } });
+  await db.doctor.update({ where: { id: doctorId }, data: { photoUrl } });
 
   // Best-effort cleanup of the previous photo — never blocks the update
   // above, and only ever touches files this same upload path created.
@@ -54,13 +67,14 @@ export async function updateProfilePhotoAction(formData: FormData): Promise<Phot
   }
 
   await logAudit({
-    actorUserId: user.id,
+    actorUserId,
     action: "profile.photo_update",
     resourceType: "Doctor",
-    resourceId: user.doctorId,
+    resourceId: doctorId,
     ipAddress: await getClientIp(),
   });
 
   revalidatePath("/dashboard/profile");
+  revalidatePath(`/admin/doctors/${doctorId}`);
   return { success: true, photoUrl };
 }

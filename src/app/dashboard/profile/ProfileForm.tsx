@@ -102,6 +102,7 @@ export function ProfileForm({
   photoUrl,
   variant = "self",
   accountEmail,
+  photoDoctorId,
   onSubmitAction = updateProfileAction,
 }: {
   defaultValues: ProfileInput;
@@ -127,6 +128,8 @@ export function ProfileForm({
    * this form must never offer it.
    */
   accountEmail?: string;
+  /** Admin variant: the doctor whose photo is being set, so the upload targets them. */
+  photoDoctorId?: string;
   onSubmitAction?: (input: unknown) => Promise<ActionResult>;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -152,6 +155,7 @@ export function ProfileForm({
 
     const formData = new FormData();
     formData.set("photo", file);
+    if (photoDoctorId) formData.set("doctorId", photoDoctorId);
     startPhotoTransition(async () => {
       const result = await updateProfilePhotoAction(formData);
       if (result.success) {
@@ -288,7 +292,7 @@ export function ProfileForm({
                     {initials(watch("name") || "Dr", "DR")}
                   </div>
                 )}
-                {variant === "self" ? (
+                {variant === "self" || photoDoctorId ? (
                   <>
                     <button
                       type="button"

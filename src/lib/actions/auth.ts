@@ -9,6 +9,7 @@ import { checkLoginRateLimit, recordLoginAttempt } from "@/lib/auth/rate-limit";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp, getUserAgent } from "@/lib/request-info";
 import { loginSchema, registerSchema, changePasswordSchema } from "@/lib/validation/auth";
+import { defaultDoctorAvatar } from "@/lib/avatar";
 import type { ActionResult } from "@/lib/actions/types";
 
 const GENERIC_LOGIN_ERROR = "That email and password combination doesn't match our records.";
@@ -107,6 +108,7 @@ export async function registerAction(input: unknown): Promise<ActionResult> {
           yearsExperience: data.yearsExperience,
           consultationFee: data.consultationFee,
           verificationStatus: "pending",
+          photoUrl: defaultDoctorAvatar(data.name),
         },
       },
     },
