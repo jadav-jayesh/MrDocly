@@ -41,7 +41,7 @@ async function runReminderSweep() {
       });
       await sendWhatsAppText(
         appointment.patientPhone,
-        `⏰ *Appointment reminder*\n\n${appointment.patientName}'s appointment with *${appointment.doctor.user.name}* (${appointment.doctor.specialty}) is at *${time}* — in about *${REMINDER_LEAD_MINUTES} minutes*.\n\nPlease arrive a few minutes early. 🙏`
+        `Reminder: ${appointment.patientName}'s appointment with ${appointment.doctor.user.name} (${appointment.doctor.specialty}) is at ${time}, in about ${REMINDER_LEAD_MINUTES} minutes. Please arrive a few minutes early.`
       );
       await db.appointment.update({
         where: { id: appointment.id },

@@ -56,16 +56,17 @@ export async function confirmFlowBooking(appointmentId: string, replacedSlot?: {
     // otherwise the patient has no way to know their previous slot was
     // cancelled rather than a second appointment being added.
     const replacedNote = replacedSlot?.scheduledFor
-      ? `\n\n⚠️ This replaces your earlier appointment for ${formatSlotLabel(replacedSlot.scheduledFor)}, which is now cancelled.`
+      ? `\n\n_Note: this replaces your earlier appointment for ${formatSlotLabel(replacedSlot.scheduledFor)}, which is now cancelled._`
       : "";
     await sendWhatsAppText(
       updated.patientPhone,
-      `✅ *Appointment confirmed!*\n\n` +
-        `👨‍⚕️ Doctor: *${doctorName}*\n` +
-        `🗓️ When: *${when}*\n` +
-        `🎫 Your token: *#${tokenNumber}*` +
-        replacedNote +
-        `\n\n⏰ We'll remind you *30 minutes* before your appointment.`
+      `✅ *Appointment Confirmed*\n\n` +
+        `Doctor: *${doctorName}*\n` +
+        `Date & time: *${when}*\n` +
+        `Token number: *#${tokenNumber}*` +
+        `${replacedNote}\n\n` +
+        `We'll remind you 30 minutes before your appointment.\n\n` +
+        `Thank you for choosing MrDocly. 🙏`
     ).catch((err) => console.error("Failed to send booking confirmation text:", err));
   }
 

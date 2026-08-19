@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { env } from "@/env";
 import { sendWhatsAppText, sendWhatsAppButtons, sendWhatsAppFlow, sendWhatsAppCtaUrl, sendTypingIndicator, verifyWebhookSignature } from "@/lib/whatsapp-api";
 import { guessGenderFromName } from "@/lib/gender-from-name";
-import { findSessionForScheduledAt } from "@/lib/slots";
+import { findSessionForScheduledAt, formatSlotLabel } from "@/lib/slots";
 import { confirmFlowBooking } from "@/lib/booking-confirmation";
 import { createPhonePeOrder, isPhonePeConfigured } from "@/lib/phonepe";
 import { releasePaymentForReplacement } from "@/lib/payment-carryover";
@@ -219,6 +219,29 @@ export async function POST(request: Request) {
       continue;
     }
 
+    // Taps on the "unpaid held booking" choice buttons we offer when someone
+    // returns after not completing payment (see startFreshBookingFlow's
+    // pending-booking guard) — resume paying the SAME booking, start a fresh
+    // one, or drop the held slot. Handled here so they never fall through to
+    // the generic greeting/menu text path below.
+    const pendingBtnId = message.button?.payload ?? message.interactive?.button_reply?.id;
+    if (pendingBtnId === "NEWBOOK" || pendingBtnId?.startsWith("RESUMEPAY_") || pendingBtnId?.startsWith("CANCELPENDING_")) {
+      if (!(await claimMessage(message.id))) continue;
+      showTyping(message.id);
+      try {
+        if (pendingBtnId === "NEWBOOK") {
+          await startFreshBookingFlow(message.from);
+        } else if (pendingBtnId.startsWith("RESUMEPAY_")) {
+          await handleResumePayment(message.from, pendingBtnId.slice("RESUMEPAY_".length));
+        } else {
+          await handleCancelPending(message.from, pendingBtnId.slice("CANCELPENDING_".length));
+        }
+      } catch (err) {
+        console.error("Failed to handle pending-booking button:", err);
+      }
+      continue;
+    }
+
     // A star-rating tap on the post-visit review request — arrives as a
     // plain interactive list reply.
     const listReplyId = message.interactive?.list_reply?.id;
@@ -309,7 +332,7 @@ async function handleIncomingText(patientPhone: string, text: string) {
       if (result) {
         await sendWhatsAppText(
           patientPhone,
-          `🙏 Thanks for sharing! Your *${result.rating}-star* review for *${result.doctorName}* has been posted.`
+          `Thanks for sharing! Your ${result.rating}-star review for ${result.doctorName} has been posted.`
         ).catch((err) => console.error("Failed to send review-thanks text:", err));
       }
     } catch (err) {
@@ -319,22 +342,32 @@ async function handleIncomingText(patientPhone: string, text: string) {
   }
 
   if (presetDoctor || isFreshStartTrigger(text)) {
-    // Reset the language for a fresh booking but keep the row — profileName
-    // lives here and must survive a "hi" restart so the Flow can still prefill it.
-    await db.retellWhatsAppSession.updateMany({ where: { patientPhone }, data: { language: null } }).catch(() => {});
-    try {
-      await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
-        bodyText: presetDoctor
-          ? `Welcome to *MrDocly*! 👋 Let's get you booked with *${normalizeDoctorName(presetDoctor.user.name)}*.`
-          : "Welcome to *MrDocly*! 👋 Tap below to get started.",
-        // Only sent when there IS one: the Flow's LANGUAGE_SELECT screen gets
-        // its usual bare payload otherwise, exactly as before.
-        ...(presetDoctor ? { data: { preset_doctor_id: presetDoctor.id } } : {}),
+    // Returning with an unpaid, still-held booking? Don't make them re-fill the
+    // whole form — offer to resume paying the SAME booking, start fresh, or drop
+    // it. Skipped for a QR scan (presetDoctor), which is an explicit "book with
+    // THIS doctor now" and should just start the new booking.
+    if (!presetDoctor) {
+      const pending = await db.appointment.findFirst({
+        where: { patientPhone, status: "payment_pending", paymentHoldExpiresAt: { gt: new Date() } },
+        include: { doctor: { include: { user: true } } },
+        orderBy: { createdAt: "desc" },
       });
-    } catch (err) {
-      console.error("Failed to send WhatsApp Flow on fresh start:", err);
-      await notifyFlowUnavailable(patientPhone);
+      if (pending) {
+        await sendWhatsAppButtons(
+          patientPhone,
+          `You have an appointment with ${normalizeDoctorName(pending.doctor.user.name)} for ${formatSlotLabel(pending.scheduledFor)} that isn't confirmed yet — the payment wasn't completed.\n\n` +
+            `Would you like to pay for it now, or start a new booking?`,
+          [
+            { id: `RESUMEPAY_${pending.id}`, title: "💳 Pay now" },
+            { id: "NEWBOOK", title: "🆕 New booking" },
+            { id: `CANCELPENDING_${pending.id}`, title: "❌ Cancel it" },
+          ]
+        ).catch((err) => console.error("Failed to send pending-booking choice:", err));
+        return;
+      }
     }
+
+    await startFreshBookingFlow(patientPhone, presetDoctor ?? undefined);
     return;
   }
 
@@ -380,6 +413,133 @@ async function handleDirectReschedule(patientPhone: string, appointmentId: strin
     console.error("Failed to open direct-reschedule Flow screen:", err);
     await notifyFlowUnavailable(patientPhone);
   }
+}
+
+/**
+ * Launches a clean booking Flow from the start (LANGUAGE_SELECT). Factored out
+ * of the greeting handler so the "New booking" button can reuse the exact same
+ * path. Resets the session language for a fresh booking but keeps the row —
+ * profileName lives there and must survive a restart so the Flow prefills it.
+ */
+async function startFreshBookingFlow(
+  patientPhone: string,
+  presetDoctor?: NonNullable<Awaited<ReturnType<typeof resolvePresetDoctor>>>
+) {
+  await db.retellWhatsAppSession.updateMany({ where: { patientPhone }, data: { language: null } }).catch(() => {});
+  try {
+    await sendWhatsAppFlow(patientPhone, "LANGUAGE_SELECT", patientPhone, {
+      bodyText: presetDoctor
+        ? `Welcome to MrDocly! 👋 Let's get you booked with ${normalizeDoctorName(presetDoctor.user.name)}.`
+        : "Welcome to MrDocly! 👋 Tap below to get started.",
+      // Only sent when there IS one: the Flow's LANGUAGE_SELECT screen gets
+      // its usual bare payload otherwise, exactly as before.
+      ...(presetDoctor ? { data: { preset_doctor_id: presetDoctor.id } } : {}),
+    });
+  } catch (err) {
+    console.error("Failed to send WhatsApp Flow on fresh start:", err);
+    await notifyFlowUnavailable(patientPhone);
+  }
+}
+
+/**
+ * "Pay now" on the unpaid-held-booking prompt — re-generates a fresh PhonePe
+ * order for the SAME appointment (no re-filling the form) and re-sends the link,
+ * extending the hold. A new merchantOrderId is used each time (PhonePe rejects
+ * reusing one), and stored on the row so the payment-status sweep tracks the
+ * latest attempt.
+ */
+async function handleResumePayment(patientPhone: string, appointmentId: string) {
+  const appointment = await db.appointment.findUnique({
+    where: { id: appointmentId },
+    include: { doctor: { include: { user: true } } },
+  });
+  if (!appointment || appointment.patientPhone !== patientPhone) {
+    await startFreshBookingFlow(patientPhone);
+    return;
+  }
+  if (appointment.status !== "payment_pending") {
+    if (appointment.status === "confirmed") {
+      await sendWhatsAppText(
+        patientPhone,
+        `Good news — your appointment with ${normalizeDoctorName(appointment.doctor.user.name)} is already confirmed. No payment needed.`
+      ).catch((err) => console.error("Failed to send already-confirmed notice:", err));
+    } else {
+      await sendWhatsAppText(
+        patientPhone,
+        "That held slot has already been released. Let's start a new booking."
+      ).catch((err) => console.error("Failed to send slot-released notice:", err));
+      await startFreshBookingFlow(patientPhone);
+    }
+    return;
+  }
+
+  try {
+    const doctorName = normalizeDoctorName(appointment.doctor.user.name);
+    const fee = appointment.fee || appointment.doctor.consultationFee;
+    const amountPaise = fee * 100;
+    const merchantOrderId = `${appointment.id}-r${Date.now()}`;
+    const order = await createPhonePeOrder({
+      merchantOrderId,
+      amountPaise,
+      redirectUrl: `${appUrl()}/payment-complete`,
+      message: `Consultation fee for ${appointment.doctor.user.name}`,
+    });
+    await db.appointment.update({
+      where: { id: appointment.id },
+      data: {
+        paymentStatus: "pending",
+        paymentAmountPaise: amountPaise,
+        phonepeOrderId: merchantOrderId,
+        paymentInitiatedAt: new Date(),
+        paymentHoldExpiresAt: new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000),
+      },
+    });
+    await recordAppointmentEvent({
+      appointmentId: appointment.id,
+      type: "payment_requested",
+      actor: "patient",
+      detail: { amountPaise, reason: "Patient resumed payment for a held booking" },
+    });
+    await sendWhatsAppCtaUrl(
+      patientPhone,
+      `Here's your payment link to confirm your appointment with ${doctorName} for ${formatSlotLabel(appointment.scheduledFor)} (₹${fee}).\n\n` +
+        `This slot is held for ${PAYMENT_HOLD_MINUTES} more minutes — please complete payment before then.`,
+      `Pay Now ₹${fee}`,
+      order.redirectUrl
+    ).catch((err) => console.error("Failed to resend held payment link:", err));
+  } catch (err) {
+    console.error("Failed to resume held payment:", err);
+    await sendWhatsAppText(
+      patientPhone,
+      "Sorry, we couldn't generate the payment link right now. Please try again in a moment."
+    ).catch((sendErr) => console.error("Failed to send resume-failure notice:", sendErr));
+  }
+}
+
+/** "Cancel it" on the unpaid-held-booking prompt — releases the held slot. */
+async function handleCancelPending(patientPhone: string, appointmentId: string) {
+  const appointment = await db.appointment.findUnique({
+    where: { id: appointmentId },
+    include: { doctor: { include: { user: true } } },
+  });
+  if (!appointment || appointment.patientPhone !== patientPhone || appointment.status !== "payment_pending") {
+    await startFreshBookingFlow(patientPhone);
+    return;
+  }
+  await db.appointment.update({
+    where: { id: appointment.id },
+    data: { status: "cancelled", paymentStatus: "failed", paymentHoldExpiresAt: null },
+  });
+  await recordAppointmentEvent({
+    appointmentId: appointment.id,
+    type: "cancelled",
+    actor: "patient",
+    detail: { reason: "Patient cancelled the unpaid held booking." },
+  });
+  await sendWhatsAppText(
+    patientPhone,
+    `No problem — your held appointment with ${normalizeDoctorName(appointment.doctor.user.name)} has been cancelled. Message us anytime to book again.`
+  ).catch((err) => console.error("Failed to send cancel-pending confirmation:", err));
 }
 
 // Not a real Retell session — written for a patient who picked a language
