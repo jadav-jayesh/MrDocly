@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { sendWhatsAppList, sendWhatsAppText } from "@/lib/whatsapp-api";
+import { recomputeDoctorRating } from "@/lib/data/doctor-rating";
 
 function normalizeDoctorName(name: string): string {
   const withoutTitle = name.trim().replace(/^dr\.\s*|^dr\s+/i, "");
@@ -26,18 +27,6 @@ export async function requestPatientReview(appointment: { id: string; patientPho
     "Rate your visit",
     STARS.map((label, i) => ({ id: `REVIEW_${appointment.id}_${i + 1}`, title: `${label} (${i + 1}/5)` }))
   ).catch((err) => console.error("Failed to send review-request list message:", err));
-}
-
-async function recomputeDoctorRating(doctorId: string) {
-  const agg = await db.review.aggregate({
-    where: { doctorId },
-    _avg: { rating: true },
-    _count: { rating: true },
-  });
-  await db.doctor.update({
-    where: { id: doctorId },
-    data: { rating: Math.round((agg._avg.rating ?? 0) * 10) / 10, reviewCount: agg._count.rating },
-  });
 }
 
 /**

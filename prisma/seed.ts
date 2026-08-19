@@ -110,14 +110,61 @@ async function upsertPendingDoctor(email: string, name: string, passwordHash: st
  * the profile back to initials. "Re-running the seed is a reset" applies to
  * the state this script owns, not to a doctor's own uploaded content.
  */
+/**
+ * Demo review authors. Real Review rows, because `Doctor.rating` and
+ * `Doctor.reviewCount` are a cache OF this table — writing the columns
+ * directly, as this seed used to, published "402 reviews" for a doctor with
+ * none, and guaranteed a cliff the first time a real patient rated them:
+ * recomputeDoctorRating would replace 402 with 1.
+ *
+ * Counts are deliberately small. A seed exists to make the product legible,
+ * and a demo clinic with a few dozen reviews is legible; four hundred is a
+ * claim nobody can check being restated in a fixture.
+ */
+const REVIEW_AUTHORS = [
+  "Meera P.", "Arjun K.", "Sunita R.", "Vikram S.", "Priya N.", "Rahul D.",
+  "Anjali M.", "Nikhil T.", "Kavya B.", "Farhan A.", "Deepa V.", "Sanjay G.",
+];
+
+const REVIEW_COMMENTS = [
+  "Explained everything clearly and did not rush.",
+  "Booking on WhatsApp was genuinely easy.",
+  "Clinic ran on time. Rare and appreciated.",
+  "Listened properly before prescribing anything.",
+  "Follow-up advice was practical.",
+  "Would go back without hesitation.",
+];
+
+/**
+ * Builds `count` reviews averaging close to `target`, deterministically —
+ * a seed that produces different numbers each run makes any screenshot or
+ * test that quotes them a liar.
+ */
+function demoReviews(doctorId: string, target: number, count: number) {
+  return Array.from({ length: count }, (_, i) => {
+    // Alternate a point above and below the target so the mean lands on it,
+    // and clamp into the 1-5 the schema allows.
+    const drift = i % 5 === 0 ? -1 : i % 3 === 0 ? 0 : 1;
+    const rating = Math.min(5, Math.max(1, Math.round(target) + (target >= 4.5 ? Math.min(0, drift) : drift)));
+    return {
+      doctorId,
+      patientName: REVIEW_AUTHORS[i % REVIEW_AUTHORS.length]!,
+      rating,
+      comment: REVIEW_COMMENTS[i % REVIEW_COMMENTS.length]!,
+    };
+  });
+}
+
 async function upsertVerifiedDoctor(
   email: string,
   name: string,
   passwordHash: string,
   fields: DoctorFields & { availability: string; rating: number; reviewCount: number },
 ) {
+  const { rating: targetRating, reviewCount: targetCount, ...doctorFields } = fields;
+
   const verifiedState = {
-    ...fields,
+    ...doctorFields,
     verificationStatus: "verified",
     verifiedAt: new Date(),
     rejectionReason: null,
@@ -133,6 +180,39 @@ async function upsertVerifiedDoctor(
   });
 
   await db.doctor.update({ where: { userId: user.id }, data: verifiedState });
+
+  const doctorId = user.doctor!.id;
+  // Replaced wholesale rather than topped up, so re-seeding is the reset it
+  // claims to be — and so a real patient review never sits alongside demo
+  // ones without any way to tell them apart.
+  await db.review.deleteMany({ where: { doctorId } });
+  // Scaled down from the counts the old seed asserted: those were three
+  // digits with nothing behind them.
+  const count = Math.max(4, Math.min(24, Math.round(targetCount / 20)));
+  await db.review.createMany({ data: demoReviews(doctorId, targetRating, count) });
+
+  await recomputeSeededRating(doctorId);
+}
+
+/**
+ * The same derivation the product runs after every real review
+ * (src/lib/data/doctor-rating.ts). Duplicated here rather than imported
+ * because this script runs outside Next and that module is `server-only`;
+ * kept to a few lines so the duplication cannot drift far.
+ */
+async function recomputeSeededRating(doctorId: string) {
+  const agg = await db.review.aggregate({
+    where: { doctorId },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+  await db.doctor.update({
+    where: { id: doctorId },
+    data: {
+      rating: agg._count.rating > 0 ? Math.round((agg._avg.rating ?? 0) * 10) / 10 : null,
+      reviewCount: agg._count.rating,
+    },
+  });
 }
 
 /**
