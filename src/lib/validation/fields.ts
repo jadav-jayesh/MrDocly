@@ -32,3 +32,17 @@ export function requiredInt(options: {
         .max(max, `Can't be more than ${max}`),
     );
 }
+
+/**
+ * A doctor's specialty, as far as a schema can check it.
+ *
+ * This was `z.enum(SPECIALTY_OPTIONS)` against a hardcoded array. The
+ * catalogue is a table now (see prisma/schema.prisma's `Specialty`), and an
+ * enum built from it at module load would be frozen for the life of the
+ * process — a specialty an admin added would be rejected by the very form
+ * that had just offered it. So the schema checks shape only, and every
+ * server action that accepts one calls `isAssignableSpecialty` from
+ * src/lib/data/specialties.ts before it writes. Shape here, membership
+ * there, and membership is the half that has to be re-read anyway.
+ */
+export const specialtyField = z.string().trim().min(1, "Choose a specialty").max(80);

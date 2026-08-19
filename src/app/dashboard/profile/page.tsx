@@ -4,6 +4,7 @@ import { requireDoctorAccount } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
 import { getPlatformSettings } from "@/lib/data/settings";
+import { getActiveSpecialtyNames } from "@/lib/data/specialties";
 import { bookingDeepLink } from "@/lib/whatsapp-link";
 import { PROFILE_TABS, resolveProfileTab } from "@/lib/constants/dashboard";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
@@ -34,9 +35,10 @@ export default async function ProfilePage({
   const tab = resolveProfileTab(tabParam);
   const page = Math.max(1, Number(pageParam) || 1);
 
-  const [doctor, settings] = await Promise.all([
+  const [doctor, settings, specialties] = await Promise.all([
     db.doctor.findUniqueOrThrow({ where: { id: user.doctorId }, include: { user: true } }),
     getPlatformSettings(),
+    getActiveSpecialtyNames(),
   ]);
 
   const bookingLink = bookingDeepLink({
@@ -72,9 +74,10 @@ export default async function ProfilePage({
       {tab === "reviews" ? <ReviewsPanel doctorId={user.doctorId} page={page} /> : (
       <>
       <ProfileForm
+        specialties={specialties}
         defaultValues={{
           name: doctor.user.name,
-          specialty: doctor.specialty as never,
+          specialty: doctor.specialty,
           qualification: doctor.qualification,
           registrationNumber: doctor.registrationNumber,
           city: doctor.city,

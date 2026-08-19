@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { isAssignableSpecialty } from "@/lib/data/specialties";
 import { hashPassword, verifyPassword, getDummyHash } from "@/lib/auth/password";
 import { createSession, destroyCurrentSession, revokeOtherSessionsForCurrentUser } from "@/lib/auth/session";
 import { requireRole } from "@/lib/auth/guards";
@@ -81,6 +82,14 @@ export async function registerAction(input: unknown): Promise<ActionResult> {
   }
 
   const data = parsed.data;
+
+  // The catalogue is a table now, so membership can't be a zod enum — see
+  // specialtyField in src/lib/validation/fields.ts. This is the other half
+  // of that check, and the only one that is actually a boundary.
+  if (!(await isAssignableSpecialty(data.specialty))) {
+    return { success: false, error: "Check the highlighted fields.", fieldErrors: { specialty: "Choose a specialty" } };
+  }
+
   const existing = await db.user.findUnique({ where: { email: data.email } });
   if (existing) {
     return {

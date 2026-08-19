@@ -138,6 +138,43 @@ async function buildDoctorOptions(doctors: DoctorRow[], lang: Lang) {
   );
 }
 
+/**
+ * The browse-path DOCTOR_SELECT payload. Every field the screen binds has to
+ * be present on every route into it, so this stays in one place rather than
+ * being retyped per branch — a missing key renders as an empty field rather
+ * than an error, which is the kind of thing that ships.
+ */
+async function doctorSelectResponse({
+  suf,
+  lang,
+  language,
+  doctors,
+  note,
+}: {
+  suf: string;
+  lang: Lang;
+  language: unknown;
+  doctors: DoctorRow[];
+  note: string;
+}) {
+  return {
+    screen: `DOCTOR_SELECT_${suf}`,
+    data: {
+      language,
+      patient_name: "",
+      patient_phone: "",
+      patient_age: "",
+      symptoms: "",
+      patient_location: "",
+      patient_gender: "",
+      preset_doctor_id: "",
+      selection_context: "browse",
+      doctors: await buildDoctorOptions(doctors, lang),
+      doctor_select_note: note,
+    },
+  };
+}
+
 /** Verified doctors, narrowed by an extra where-clause, who have a real bookable slot right now. */
 async function findAvailableDoctors(extraWhere: Record<string, unknown>, take: number) {
   const candidates = await db.doctor.findMany({
@@ -153,6 +190,32 @@ async function findAvailableDoctors(extraWhere: Record<string, unknown>, take: n
     .filter((c) => c.available)
     .map((c) => c.doctor)
     .slice(0, take);
+}
+
+/**
+ * Specialties a patient in `city` can actually book right now, with how many
+ * doctors back each one.
+ *
+ * Built from what's bookable rather than from SPECIALTY_OPTIONS: a fixed
+ * list would offer "Cardiology" in a city whose only cardiologist has no
+ * open slot, and the tap would land on an empty doctor list with no way
+ * forward. Same reasoning as findAvailableCities above.
+ */
+async function findAvailableSpecialties(city: string): Promise<{ specialty: string; count: number }[]> {
+  const doctors = await db.doctor.findMany({
+    where: { verificationStatus: "verified", ...(city ? { city } : {}) },
+    select: { id: true, specialty: true },
+  });
+
+  const counts = new Map<string, number>();
+  for (const d of doctors) {
+    if ((await getUpcomingSlots(d.id, { limit: 1 })).length === 0) continue;
+    counts.set(d.specialty, (counts.get(d.specialty) ?? 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .map(([specialty, count]) => ({ specialty, count }))
+    .sort((a, b) => b.count - a.count || a.specialty.localeCompare(b.specialty));
 }
 
 async function findAvailableCities(): Promise<string[]> {
@@ -195,6 +258,44 @@ function buildCityAvailableNote(lang: Lang, city: string): string {
     EN: `Doctors available in ${city} right now.`,
     HI: `${city} में अभी उपलब्ध डॉक्टर।`,
     GU: `${city} માં અત્યારે ઉપલબ્ધ ડોક્ટરો.`,
+  }[lang];
+}
+
+/**
+ * The "I don't know what kind of doctor I need" option, and the reason this
+ * screen doesn't cost anyone a decision they can't make. It's listed first
+ * and it's the sentinel the SPECIALTY_SELECT handler reads as "no filter" —
+ * a real specialty string would collide with a genuine one.
+ */
+const ANY_SPECIALTY = "ANY";
+
+const ANY_SPECIALTY_LABEL: Record<Lang, { title: string; description: string }> = {
+  EN: { title: "Any / Not sure", description: "Show me every available doctor" },
+  HI: { title: "कोई भी / पता नहीं", description: "सभी उपलब्ध डॉक्टर दिखाएँ" },
+  GU: { title: "કોઈપણ / ખબર નથી", description: "બધા ઉપલબ્ધ ડોક્ટરો બતાવો" },
+};
+
+function buildSpecialtyCountLabel(lang: Lang, count: number): string {
+  return {
+    EN: count === 1 ? "1 doctor available" : `${count} doctors available`,
+    HI: count === 1 ? "1 डॉक्टर उपलब्ध" : `${count} डॉक्टर उपलब्ध`,
+    GU: count === 1 ? "1 ડોક્ટર ઉપલબ્ધ" : `${count} ડોક્ટરો ઉપલબ્ધ`,
+  }[lang];
+}
+
+function buildSpecialtySelectNote(lang: Lang, city: string): string {
+  return {
+    EN: `What kind of doctor do you need in ${city}?`,
+    HI: `${city} में आपको किस तरह के डॉक्टर की ज़रूरत है?`,
+    GU: `${city} માં તમને કયા પ્રકારના ડોક્ટરની જરૂર છે?`,
+  }[lang];
+}
+
+function buildSpecialtyAvailableNote(lang: Lang, specialty: string, city: string): string {
+  return {
+    EN: `${specialty} doctors available in ${city} right now.`,
+    HI: `${city} में अभी उपलब्ध ${specialty} डॉक्टर।`,
+    GU: `${city} માં અત્યારે ઉપલબ્ધ ${specialty} ડોક્ટરો.`,
   }[lang];
 }
 
@@ -401,24 +502,84 @@ async function handleAction(flowRequest: ReturnType<typeof decryptFlowRequest>["
     const lang = suf as Lang;
     const city = typeof data.city_choice === "string" ? data.city_choice : "";
 
-    const doctors = await findAvailableDoctors(city ? { city } : {}, 10);
+    // Which kind of doctor comes before which doctor. A patient who already
+    // knows they need a dentist was previously made to read a rating-ordered
+    // mix of every specialty in the city and work it out from the subtitle
+    // line; the only specialty filter that existed ran off free-text
+    // symptoms, on a screen that comes later and that most patients never
+    // reach (browsing sets preset_doctor_id, which skips it).
+    const specialties = await findAvailableSpecialties(city);
 
-    return {
-      screen: `DOCTOR_SELECT_${suf}`,
-      data: {
+    // One specialty — or none, which findAvailableDoctors will report in its
+    // own words — makes the question a formality. Skip straight to the
+    // doctors rather than charge a tap for a list of one.
+    if (specialties.length > 1) {
+      const specialtyNames =
+        lang === "EN" ? {} : await translateAllCached(specialties.map((s) => s.specialty), lang);
+      return {
+        screen: `SPECIALTY_SELECT_${suf}`,
+        data: {
+          language: data.language,
+          city,
+          specialty_select_note: buildSpecialtySelectNote(lang, await localize(city, lang)),
+          specialties: [
+            { id: ANY_SPECIALTY, ...ANY_SPECIALTY_LABEL[lang] },
+            ...specialties.map((s) => ({
+              id: s.specialty,
+              title: specialtyNames[s.specialty] ?? s.specialty,
+              description: buildSpecialtyCountLabel(lang, s.count),
+            })),
+          ],
+        },
+      };
+    }
+
+    return doctorSelectResponse({
+      suf,
+      lang,
+      language: data.language,
+      doctors: await findAvailableDoctors(city ? { city } : {}, 10),
+      note: buildCityAvailableNote(lang, await localize(city, lang)),
+    });
+  }
+
+  if (screen.startsWith("SPECIALTY_SELECT_")) {
+    const suf = languageSuffix(screen);
+    const lang = suf as Lang;
+    const city = typeof data.city === "string" ? data.city : "";
+    const choice = typeof data.specialty_choice === "string" ? data.specialty_choice : ANY_SPECIALTY;
+    const specialty = choice === ANY_SPECIALTY ? "" : choice;
+
+    // City survives the specialty filter here — it did not on the symptom
+    // path, which is how a patient who picked Ahmedabad could be offered a
+    // doctor in Mumbai.
+    const doctors = await findAvailableDoctors(
+      { ...(city ? { city } : {}), ...(specialty ? { specialty } : {}) },
+      10,
+    );
+
+    // Between listing the specialty and tapping it, its last open slot can
+    // go. Falling back to the city rather than to an empty screen keeps the
+    // one thing the patient came for — a bookable appointment — reachable.
+    if (doctors.length === 0 && specialty) {
+      return doctorSelectResponse({
+        suf,
+        lang,
         language: data.language,
-        patient_name: "",
-        patient_phone: "",
-        patient_age: "",
-        symptoms: "",
-        patient_location: "",
-        patient_gender: "",
-        preset_doctor_id: "",
-        selection_context: "browse",
-        doctors: await buildDoctorOptions(doctors, lang),
-        doctor_select_note: buildCityAvailableNote(lang, await localize(city, lang)),
-      },
-    };
+        doctors: await findAvailableDoctors(city ? { city } : {}, 10),
+        note: buildBroadenedSearchNote(lang),
+      });
+    }
+
+    return doctorSelectResponse({
+      suf,
+      lang,
+      language: data.language,
+      doctors,
+      note: specialty
+        ? buildSpecialtyAvailableNote(lang, await localize(specialty, lang), await localize(city, lang))
+        : buildCityAvailableNote(lang, await localize(city, lang)),
+    });
   }
 
   if (screen.startsWith("PATIENT_INTAKE_")) {
@@ -426,6 +587,12 @@ async function handleAction(flowRequest: ReturnType<typeof decryptFlowRequest>["
     const lang = suf as Lang;
 
     const presetDoctorId = typeof data.preset_doctor_id === "string" ? data.preset_doctor_id : "";
+    // Where to look when the preset doctor turns out to have no slots. The
+    // patient has already committed to a place by choosing this doctor, so
+    // the replacements offered below stay in that doctor's city — the
+    // symptom-matched query used to ignore location entirely and could
+    // answer "no slots in Ahmedabad" with a doctor in Mumbai.
+    let fallbackCity = "";
     if (presetDoctorId) {
       // Verified-only, same as findAvailableDoctors: preset_doctor_id
       // originates from patient-editable text (a booking QR's `[ref:]` tag),
@@ -436,6 +603,7 @@ async function handleAction(flowRequest: ReturnType<typeof decryptFlowRequest>["
         include: { user: true },
       });
       if (presetDoctor) {
+        fallbackCity = presetDoctor.city;
         const presetSlots = await getUpcomingSlots(presetDoctor.id, { limit: 1 });
         if (presetSlots.length > 0) {
           const [displayName, displaySpecialty] =
@@ -460,13 +628,22 @@ async function handleAction(flowRequest: ReturnType<typeof decryptFlowRequest>["
     }
 
     const symptoms = typeof data.symptoms === "string" ? data.symptoms : "";
-    const specialty = matchSpecialtyFromSymptoms(symptoms);
+    const specialty = await matchSpecialtyFromSymptoms(symptoms);
 
-    let doctors = await findAvailableDoctors(specialty ? { specialty } : {}, 10);
+    const inCity = fallbackCity ? { city: fallbackCity } : {};
+
+    let doctors = await findAvailableDoctors({ ...inCity, ...(specialty ? { specialty } : {}) }, 10);
     let note = DOCTOR_SELECT_DEFAULT_NOTE[lang];
 
+    // Widen one step at a time, and only as far as it has to: drop the
+    // specialty before dropping the city, since a patient will travel across
+    // specialties far more readily than across cities.
     if (doctors.length === 0 && specialty) {
-      doctors = await findAvailableDoctors({}, 10);
+      doctors = await findAvailableDoctors(inCity, 10);
+      note = buildBroadenedSearchNote(lang);
+    }
+    if (doctors.length === 0 && fallbackCity) {
+      doctors = await findAvailableDoctors(specialty ? { specialty } : {}, 10);
       note = buildBroadenedSearchNote(lang);
     }
     if (doctors.length === 0) {

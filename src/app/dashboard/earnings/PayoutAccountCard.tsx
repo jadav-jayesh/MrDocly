@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Landmark, ShieldCheck, AlertTriangle, Check } from "lucide-react";
+import { Landmark, ShieldCheck, AlertTriangle, Check, CircleCheck, ShieldX } from "lucide-react";
 import { payoutAccountSchema, describePayoutAccount, type PayoutAccountInput } from "@/lib/validation/payouts";
-import { savePayoutAccountAction, setPrimaryPayoutAccountAction } from "@/lib/actions/payouts";
+import { savePayoutAccountAction, setPrimaryPayoutAccountAction, lookupIfscAction } from "@/lib/actions/payouts";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input, FieldLabel, FieldError } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
@@ -20,9 +20,10 @@ type Account = {
   upiVpa: string | null;
   isPrimary: boolean;
   status: string;
+  rejectionReason: string | null;
 };
 
-const EMPTY = { accountHolderName: "", accountNumber: "", ifsc: "", upiVpa: "" };
+const EMPTY = { accountHolderName: "", accountNumber: "", confirmAccountNumber: "", ifsc: "", upiVpa: "" };
 
 /**
  * Where the doctor's payouts are sent. A doctor can keep a bank account AND a
@@ -48,17 +49,63 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
 
   const [values, setValues] = useState({
     bank: bank
-      ? { ...EMPTY, accountHolderName: bank.accountHolderName, accountNumber: bank.accountNumber ?? "", ifsc: bank.ifsc ?? "" }
+      ? {
+          ...EMPTY,
+          accountHolderName: bank.accountHolderName,
+          accountNumber: bank.accountNumber ?? "",
+          // Prefilled from what's saved: the confirm field guards against
+          // mistyping a NEW number, and making a doctor re-key an account
+          // they already stored just to edit their IFSC is friction with no
+          // safety behind it.
+          confirmAccountNumber: bank.accountNumber ?? "",
+          ifsc: bank.ifsc ?? "",
+        }
       : EMPTY,
     upi: upi ? { ...EMPTY, accountHolderName: upi.accountHolderName, upiVpa: upi.upiVpa ?? "" } : EMPTY,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPending, startTransition] = useTransition();
+  /**
+   * Four states, not a nullable branch: "we haven't looked" and "we looked and
+   * found nothing" are different answers, and collapsing them into null meant
+   * a wrong IFSC rendered exactly like an empty field — silence, which reads
+   * as approval.
+   */
+  const [lookup, setLookup] = useState<
+    | { state: "idle" }
+    | { state: "resolving" }
+    | { state: "found"; branch: { bank: string; branch: string; city: string } }
+    | { state: "unresolved" }
+  >({ state: "idle" });
   const { push } = useToast();
 
+  /**
+   * On blur rather than on every keystroke: an IFSC is 11 characters and only
+   * the complete one resolves, so per-keystroke lookups would be ten wasted
+   * round-trips to a free third-party service for every one useful answer.
+   */
+  const resolveIfsc = () => {
+    const ifsc = current.ifsc.trim().toUpperCase();
+    // A half-typed IFSC is not a wrong one. Staying quiet here leaves the
+    // field's own "Enter a valid IFSC" error to speak on save.
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+      setLookup({ state: "idle" });
+      return;
+    }
+    setLookup({ state: "resolving" });
+    lookupIfscAction(ifsc).then((branch) =>
+      setLookup(branch ? { state: "found", branch } : { state: "unresolved" }),
+    );
+  };
+
   const current = values[method];
-  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setValues((all) => ({ ...all, [method]: { ...all[method], [key]: e.target.value } }));
+    // An error describes the value that was submitted, not the one being typed
+    // now. Without this it survives until the next save, so a field could show
+    // a stale red error and a fresh green branch hint at the same time.
+    setErrors((all) => (all[key] ? { ...all, [key]: "" } : all));
+  };
 
   const switchTo = (next: "bank" | "upi") => {
     setMethod(next);
@@ -173,6 +220,21 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
           </p>
         </div>
       ) : null}
+      {/* Previously there was no branch for "rejected" at all: the account
+          silently showed neither the waiting notice nor the verified one, and
+          the doctor had no way to learn that anything was wrong, let alone
+          what. */}
+      {editing?.status === "rejected" ? (
+        <div className="flex gap-2.5 border-b border-border bg-danger-soft/50 px-5 py-3">
+          <ShieldX className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+          <div>
+            <p className="text-[12.5px] font-semibold text-danger">This account was rejected.</p>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">
+              {editing.rejectionReason ?? "No reason was recorded — ask your admin what to change."}
+            </p>
+          </div>
+        </div>
+      ) : null}
       {editing?.status === "verified" ? (
         <div className="flex gap-2.5 border-b border-border bg-success-soft/40 px-5 py-3">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
@@ -230,16 +292,70 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
                 <FieldError>{errors.accountNumber}</FieldError>
               </div>
               <div>
+                <FieldLabel htmlFor="confirmAccountNumber" required>Confirm account number</FieldLabel>
+                <Input
+                  id="confirmAccountNumber"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  // Pasting the first field into the second proves nothing —
+                  // it copies the typo along with everything else.
+                  onPaste={(event) => event.preventDefault()}
+                  value={current.confirmAccountNumber}
+                  onChange={set("confirmAccountNumber")}
+                  aria-invalid={!!errors.confirmAccountNumber}
+                />
+                <FieldError>{errors.confirmAccountNumber}</FieldError>
+              </div>
+              <div>
                 <FieldLabel htmlFor="ifsc" required>IFSC</FieldLabel>
                 <Input
                   id="ifsc"
                   placeholder="HDFC0001234"
+                  // An IFSC is exactly 11 characters, so a 12th is never a
+                  // value worth accepting and then complaining about.
+                  maxLength={11}
                   className="uppercase"
                   value={current.ifsc}
-                  onChange={set("ifsc")}
+                  onChange={(event) => {
+                    // A resolved branch belongs to the code that was typed.
+                    // Leaving it on screen while the code changes underneath
+                    // shows the doctor a branch for an IFSC they no longer have.
+                    setLookup({ state: "idle" });
+                    set("ifsc")(event);
+                  }}
+                  onBlur={resolveIfsc}
                   aria-invalid={!!errors.ifsc}
                 />
                 <FieldError>{errors.ifsc}</FieldError>
+                {/* Resolved server-side (the CSP blocks a browser call to the
+                    IFSC directory). Shown to the doctor BEFORE they save,
+                    because they are the only person who knows whether
+                    "HDFC Bank, Andheri West" is their branch. */}
+                {lookup.state === "found" ? (
+                  <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-success">
+                    <CircleCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>
+                      {lookup.branch.bank}
+                      {lookup.branch.branch ? ` · ${lookup.branch.branch}` : ""}
+                      {lookup.branch.city ? `, ${lookup.branch.city}` : ""}
+                    </span>
+                  </p>
+                ) : lookup.state === "resolving" ? (
+                  <p className="mt-1.5 text-[12.5px] text-ink-muted">Looking up the branch…</p>
+                ) : lookup.state === "unresolved" ? (
+                  /* Warning, not an error, and it does not block saving. The
+                     lookup returns nothing both when the code is absent from
+                     the directory AND when the directory is unreachable, and
+                     those are indistinguishable from here — so the wording
+                     must not accuse a correct IFSC of being wrong. */
+                  <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-warning">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>
+                      Couldn&apos;t find this code in the bank directory. Check it against your passbook or
+                      cheque — you can still save it.
+                    </span>
+                  </p>
+                ) : null}
               </div>
             </>
           ) : (

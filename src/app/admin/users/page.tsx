@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getUsers, getUserTabCounts, USERS_PAGE_SIZE } from "@/lib/data/users";
+import { getActiveSpecialtyNames } from "@/lib/data/specialties";
 import { resolveUserFilter, resolveUserTab } from "@/lib/constants/users";
 import { UsersTable } from "./UsersTable";
 import { UserRoleTabs } from "@/components/admin/UserRoleTabs";
@@ -29,9 +30,10 @@ export default async function UsersPage({
   const filter = resolveUserFilter(tab, filterParam);
   const page = Math.max(1, Number(pageParam) || 1);
 
-  const [{ users, total }, counts] = await Promise.all([
+  const [{ users, total }, counts, specialties] = await Promise.all([
     getUsers(tab, filter, page, q),
     getUserTabCounts(),
+    getActiveSpecialtyNames(),
   ]);
   const totalPages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
 
@@ -51,7 +53,7 @@ export default async function UsersPage({
             has nothing to distribute there — it would fall back to the left
             edge on every narrow screen. */}
         <div className="ml-auto shrink-0">
-          {tab === "admin" ? <InviteAdminDialog /> : <AddDoctorDialog />}
+          {tab === "admin" ? <InviteAdminDialog /> : <AddDoctorDialog specialties={specialties} />}
         </div>
       </div>
 

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { isAssignableSpecialty } from "@/lib/data/specialties";
 import { requireDoctorAccount } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
@@ -15,6 +16,14 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult>
     return { success: false, error: "Check the highlighted fields." };
   }
   const data = parsed.data;
+
+  // The catalogue is a table now, so membership can't be a zod enum — see
+  // specialtyField in src/lib/validation/fields.ts. This is the other half
+  // of that check, and the only one that is actually a boundary.
+  const doctor = await db.doctor.findUniqueOrThrow({ where: { id: user.doctorId }, select: { specialty: true } });
+  if (!(await isAssignableSpecialty(data.specialty, doctor.specialty))) {
+    return { success: false, error: "Check the highlighted fields.", fieldErrors: { specialty: "Choose a specialty" } };
+  }
 
   await db.$transaction([
     db.user.update({ where: { id: user.id }, data: { name: data.name } }),

@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { HandCoins, ShieldCheck, ShieldX, Check, X } from "lucide-react";
+import { HandCoins, Check, X } from "lucide-react";
 import {
   createPayoutAction,
   markPayoutFailedAction,
   markPayoutPaidAction,
-  reviewPayoutAccountAction,
 } from "@/lib/actions/payouts";
 import { formatPaise } from "@/lib/payouts";
 import { Button } from "@/components/ui/Button";
@@ -67,59 +66,6 @@ export function CreatePayoutButton({
         })
       }
     />
-  );
-}
-
-/**
- * Approving ONE of a doctor's destinations — they may hold a bank account and
- * a UPI ID at once, verified separately, so this is keyed on the account
- * rather than the doctor. No payout can be created until the destination the
- * doctor has actually pointed payouts at is verified.
- */
-export function VerifyAccountButtons({
-  accountId,
-  name,
-  method,
-}: {
-  accountId: string;
-  name: string;
-  method: string;
-}) {
-  const [isPending, startTransition] = useTransition();
-  const { push } = useToast();
-  const label = method === "upi" ? "UPI ID" : "Bank account";
-
-  const review = (approve: boolean) =>
-    startTransition(async () => {
-      const result = await reviewPayoutAccountAction(accountId, approve);
-      push(
-        result.success
-          ? {
-              title: approve ? `${label} verified for ${name}` : `${label} rejected for ${name}`,
-              variant: "success",
-            }
-          : { title: "Couldn't update", description: result.error, variant: "error" },
-      );
-    });
-
-  return (
-    <div className="flex items-center gap-1.5">
-      <Button size="sm" variant="secondary" disabled={isPending} onClick={() => review(true)}>
-        <ShieldCheck className="size-3.5" aria-hidden />
-        Verify {method === "upi" ? "UPI" : "bank"}
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="size-9 px-0 text-ink-muted hover:bg-danger-soft hover:text-danger"
-        disabled={isPending}
-        onClick={() => review(false)}
-        aria-label={`Reject ${label.toLowerCase()} for ${name}`}
-        title={`Reject ${label.toLowerCase()}`}
-      >
-        <ShieldX className="size-4" aria-hidden />
-      </Button>
-    </div>
   );
 }
 

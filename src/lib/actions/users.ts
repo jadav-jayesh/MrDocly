@@ -3,6 +3,7 @@
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { isAssignableSpecialty } from "@/lib/data/specialties";
 import { requireAdmin } from "@/lib/auth/guards";
 import { revokeAllSessionsForUser } from "@/lib/auth/session";
 import { hashPassword } from "@/lib/auth/password";
@@ -190,6 +191,13 @@ export async function addDoctorAction(
       if (typeof key === "string" && !fieldErrors[key]) fieldErrors[key] = issue.message;
     }
     return { success: false, error: "Check the highlighted fields.", fieldErrors };
+  }
+
+  // The catalogue is a table now, so membership can't be a zod enum — see
+  // specialtyField in src/lib/validation/fields.ts. This is the other half
+  // of that check, and the only one that is actually a boundary.
+  if (!(await isAssignableSpecialty(parsed.data.specialty))) {
+    return { success: false, error: "Check the highlighted fields.", fieldErrors: { specialty: "Choose a specialty" } };
   }
   const data = parsed.data;
 

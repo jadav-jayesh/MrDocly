@@ -5,6 +5,7 @@ import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getDoctorById } from "@/lib/data/doctors";
 import { getPlatformSettings } from "@/lib/data/settings";
+import { getActiveSpecialtyNames } from "@/lib/data/specialties";
 import { DAYS, normalizeDayAvailability } from "@/lib/validation/profile";
 import { adminUpdateDoctorProfileAction } from "@/lib/actions/doctors";
 import { adminUpdateDoctorPhotoAction } from "@/lib/actions/photo";
@@ -52,7 +53,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function DoctorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const [doctor, settings] = await Promise.all([getDoctorById(id), getPlatformSettings()]);
+  const [doctor, settings, specialties] = await Promise.all([getDoctorById(id), getPlatformSettings(), getActiveSpecialtyNames()]);
   if (!doctor) notFound();
 
   const languages = parseJson<string[]>(doctor.languages, []);
@@ -103,13 +104,14 @@ export default async function DoctorDetailPage({ params }: { params: Promise<{ i
           card stays hidden via variant="admin"; the photo control is shown,
           bound to THIS doctor rather than to the signed-in account. */}
       <ProfileForm
+        specialties={specialties}
         variant="admin"
         accountEmail={doctor.user.email}
         onSubmitAction={adminUpdateDoctorProfileAction.bind(null, doctor.id)}
         onPhotoAction={adminUpdateDoctorPhotoAction.bind(null, doctor.id)}
         defaultValues={{
           name: doctor.user.name,
-          specialty: doctor.specialty as never,
+          specialty: doctor.specialty,
           qualification: doctor.qualification,
           registrationNumber: doctor.registrationNumber,
           city: doctor.city,

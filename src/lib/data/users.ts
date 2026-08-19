@@ -29,7 +29,7 @@ export async function getUsers(tab: UserTab, filter: string, page = 1, q = "") {
   const [users, total] = await Promise.all([
     db.user.findMany({
       where,
-      include: { doctor: { select: { id: true, specialty: true, verificationStatus: true } } },
+      include: { doctor: { select: { id: true, specialty: true, verificationStatus: true, photoUrl: true } } },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * USERS_PAGE_SIZE,
       take: USERS_PAGE_SIZE,

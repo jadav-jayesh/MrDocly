@@ -3,6 +3,7 @@ import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { AuthSplit, AuthBadge } from "@/components/auth/AuthSplit";
 import { RegisterForm } from "./RegisterForm";
+import { getActiveSpecialtyNames } from "@/lib/data/specialties";
 
 export const metadata: Metadata = { title: "Create your doctor account — MrDocly" };
 
@@ -12,7 +13,9 @@ export const metadata: Metadata = { title: "Create your doctor account — MrDoc
 // did nothing and no account was created. force-dynamic keeps it fresh.
 export const dynamic = "force-dynamic";
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  const specialties = await getActiveSpecialtyNames();
+
   return (
     <AuthSplit
       pill={
@@ -39,7 +42,7 @@ export default function RegisterPage() {
       </p>
 
       <div className="mt-7">
-        <RegisterForm />
+        <RegisterForm specialties={specialties} />
       </div>
 
       <div

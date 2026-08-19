@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requiredInt } from "@/lib/validation/fields";
+import { requiredInt, specialtyField } from "@/lib/validation/fields";
 
 /**
  * Shared between the client form (react-hook-form's zodResolver) and the
@@ -21,26 +21,13 @@ export const passwordSchema = z
   .regex(/[A-Z]/, "Include an uppercase letter")
   .regex(/[0-9]/, "Include a number");
 
-const SPECIALTIES = [
-  "Cardiology",
-  "Dermatology",
-  "Dentist",
-  "Neurology",
-  "Orthopedics",
-  "ENT",
-  "Psychiatry",
-  "Gynecology",
-  "Pediatrics",
-  "General Physician",
-] as const;
-
 export const registerSchema = z
   .object({
     name: z.string().trim().min(2, "Enter your full name").max(120),
     email: z.string().trim().toLowerCase().email("Enter a valid email address"),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Re-enter your password"),
-    specialty: z.enum(SPECIALTIES, { errorMap: () => ({ message: "Choose a specialty" }) }),
+    specialty: specialtyField,
     qualification: z.string().trim().min(2, "Enter your qualification"),
     registrationNumber: z.string().trim().min(3, "Enter your registration number"),
     city: z.string().trim().min(2, "Enter your city"),
@@ -56,7 +43,6 @@ export const registerSchema = z
  *  actually holds. */
 export type RegisterInput = z.input<typeof registerSchema>;
 
-export const SPECIALTY_OPTIONS = SPECIALTIES;
 
 export const changePasswordSchema = z
   .object({

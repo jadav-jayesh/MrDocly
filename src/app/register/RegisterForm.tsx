@@ -3,12 +3,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { registerSchema, SPECIALTY_OPTIONS, type RegisterInput } from "@/lib/validation/auth";
+import { registerSchema, type RegisterInput } from "@/lib/validation/auth";
 import { registerAction } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, FieldLabel, FieldError } from "@/components/ui/Field";
 
-export function RegisterForm() {
+/** `specialties` comes from the catalogue table via the page — see src/lib/data/specialties.ts. */
+export function RegisterForm({ specialties }: { specialties: string[] }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -91,7 +92,7 @@ export function RegisterForm() {
           <FieldLabel htmlFor="specialty" required>Specialty</FieldLabel>
           <Select id="specialty" aria-invalid={!!errors.specialty} {...register("specialty")}>
             <option value="">Choose one</option>
-            {SPECIALTY_OPTIONS.map((s) => (
+            {specialties.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>

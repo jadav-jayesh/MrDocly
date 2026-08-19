@@ -96,6 +96,36 @@ export async function getOverviewStats() {
 }
 
 /**
+ * The three counts the sidebar badges, so the nav answers "is there work?"
+ * without the admin having to open Overview first to find out.
+ *
+ * Counts only, deliberately kept separate from getOverviewStats: this runs on
+ * EVERY admin page render (it lives in the layout), so it must stay to the
+ * three queries the badges actually show rather than the dozen the dashboard
+ * needs.
+ */
+export async function getAdminNavCounts() {
+  const now = new Date();
+
+  const [pendingDoctors, refundsPending, paymentsStuck, payoutAccountsToReview] = await Promise.all([
+    db.doctor.count({ where: { verificationStatus: "pending" } }),
+    db.appointment.count({ where: { refundStatus: "pending" } }),
+    db.appointment.count({ where: { status: "payment_pending", paymentHoldExpiresAt: { lt: now } } }),
+    db.doctorPayoutAccount.count({ where: { status: "unverified" } }),
+  ]);
+
+  return {
+    // Keyed by nav href so the components stay dumb about what each number means.
+    "/admin/users": pendingDoctors,
+    // Both of these land an admin on the oversight table: a refund in flight
+    // and a slot held by a payment that never completed are the same job —
+    // something stuck that a human has to look at.
+    "/admin/oversight": refundsPending + paymentsStuck,
+    "/admin/payouts": payoutAccountsToReview,
+  } as Record<string, number>;
+}
+
+/**
  * The last few things a human did that changed something.
  *
  * The noise filter is part of the QUERY, not a filter over the first page of

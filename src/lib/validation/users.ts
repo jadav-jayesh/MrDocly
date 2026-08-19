@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
-import { requiredInt } from "@/lib/validation/fields";
+import { requiredInt, specialtyField } from "@/lib/validation/fields";
 
 /**
  * Shared between the client forms (react-hook-form's zodResolver) and the
@@ -36,7 +35,7 @@ export type InviteAdminInput = z.infer<typeof inviteAdminSchema>;
 export const addDoctorSchema = z.object({
   name: nameField,
   email: emailField,
-  specialty: z.enum(SPECIALTY_OPTIONS, { errorMap: () => ({ message: "Choose a specialty" }) }),
+  specialty: specialtyField,
   qualification: z.string().trim().min(2, "Enter a qualification"),
   registrationNumber: z.string().trim().min(3, "Enter a registration number"),
   city: z.string().trim().min(2, "Enter a city"),

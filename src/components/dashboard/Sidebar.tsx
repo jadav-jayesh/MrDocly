@@ -11,7 +11,6 @@ import {
   UserRound,
   Wallet,
   CalendarDays,
-  ScrollText,
   Settings,
   ChevronsLeft,
   ChevronsRight,
@@ -39,22 +38,19 @@ const DOCTOR_NAV_ITEMS = [
   { href: "/dashboard/profile", label: "Profile", icon: UserRound, matchAlso: "/dashboard/reviews" },
 ];
 
-// Doctor verification lives inside User Management (a doctor's account
-// and their verification decision are the same row, not two workflows),
-// so there's no separate "Doctors" entry here. Appointments and
-// consultations were likewise two entries onto two near-identical
-// read-only tables — they're one "Oversight" entry with a `?type=` filter.
+// Five entries. Verification lives inside the doctors list (an account and
+// its verification decision are the same row, not two workflows), and three
+// former entries are now `?type=`/`?tab=` views: appointments and
+// consultations under Oversight, the audit log under Oversight too — "what
+// happened to this booking" and "who did that" are one investigation — and
+// the admin's own account under Settings, which is also where the header's
+// account block points. Every old route still resolves via a redirect.
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/users", label: "User Management", icon: Users, matchAlso: "/admin/doctors" },
-  { href: "/admin/oversight", label: "Oversight", icon: CalendarDays },
+  { href: "/admin/users", label: "Doctors", icon: Users, matchAlso: "/admin/doctors" },
+  { href: "/admin/oversight", label: "Oversight", icon: CalendarDays, matchAlso: "/admin/audit-log" },
   { href: "/admin/payouts", label: "Payouts", icon: Wallet },
-  { href: "/admin/audit-log", label: "Audit Log", icon: ScrollText },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-  // Last, and matching the doctor list's own final entry: personal account
-  // below platform-wide ones. Reachable from the header account block too —
-  // the nav entry is what makes it findable without knowing that.
-  { href: "/admin/profile", label: "Profile", icon: UserRound },
+  { href: "/admin/settings", label: "Settings", icon: Settings, matchAlso: "/admin/profile" },
 ];
 
 const NAV_BY_ROLE: Record<
@@ -77,7 +73,64 @@ const NAV_BY_ROLE: Record<
 
 const COLLAPSE_STORAGE_KEY = "mrdocly-sidebar-collapsed";
 
-export function Sidebar({ role }: { role: Role }) {
+/**
+ * The count beside a nav entry. Collapsed, it degrades to a dot: a two-digit
+ * pill does not fit a 68px rail, and "there is something here" is the part
+ * that matters at that width — the number is one hover away.
+ */
+function NavBadge({
+  count,
+  active,
+  narrow,
+  label,
+}: {
+  count: number;
+  active: boolean;
+  narrow: boolean;
+  label: string;
+}) {
+  if (count <= 0) return null;
+  const text = count > 99 ? "99+" : String(count);
+
+  if (narrow) {
+    return (
+      <>
+        <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-warning" />
+        {/* Collapsed, the label is a `title` rather than text, so the count has
+            to be announced here or it is invisible to a screen reader. */}
+        <span className="sr-only">
+          {label}: {text} waiting
+        </span>
+      </>
+    );
+  }
+
+  return (
+    <span
+      className={cn(
+        "ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums",
+        active ? "bg-white/25 text-on-brand" : "bg-warning-soft text-warning",
+      )}
+    >
+      {text}
+      <span className="sr-only"> waiting</span>
+    </span>
+  );
+}
+
+export function Sidebar({
+  role,
+  badges = {},
+}: {
+  role: Role;
+  /**
+   * Counts to show against a nav entry, keyed by href. The admin console's
+   * work — verify this doctor, look at this stuck payment, approve this payout
+   * account — used to be invisible until you opened Overview; this makes the
+   * nav itself say whether there is anything waiting.
+   */
+  badges?: Record<string, number>;
+}) {
   const pathname = usePathname();
   const { home, sectionLabel, ariaLabel, items } = NAV_BY_ROLE[role];
 
@@ -175,7 +228,7 @@ export function Sidebar({ role }: { role: Role }) {
                 aria-current={active ? "page" : undefined}
                 title={isNarrow ? item.label : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors",
+                  "relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors",
                   isNarrow && "justify-center px-0",
                   active
                     ? "bg-brand text-on-brand shadow-[var(--edge-light-strong)]"
@@ -183,7 +236,8 @@ export function Sidebar({ role }: { role: Role }) {
                 )}
               >
                 <item.icon className="size-4 shrink-0" aria-hidden strokeWidth={2} />
-                {isNarrow ? null : item.label}
+                {isNarrow ? null : <span className="flex-1 truncate">{item.label}</span>}
+                <NavBadge count={badges[item.href] ?? 0} active={active} narrow={isNarrow} label={item.label} />
               </Link>
             );
           })}

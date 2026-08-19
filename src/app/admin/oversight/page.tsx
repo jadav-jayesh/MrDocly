@@ -3,6 +3,9 @@ import Link from "next/link";
 import { CalendarDays, ClipboardList } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getAppointments, getConsultations, OVERSIGHT_PAGE_SIZE } from "@/lib/data/oversight";
+import { getAuditLog, AUDIT_LOG_PAGE_SIZE } from "@/lib/data/audit-log";
+import { AUDIT_ACTION_FILTERS } from "@/lib/constants/audit-log";
+import { dateRangeBounds } from "@/lib/date-range";
 import {
   resolveOversightStatus,
   resolveOversightType,
@@ -15,7 +18,9 @@ import { StatusFilterSelect } from "@/components/admin/StatusFilterSelect";
 import { RecordTypeTabs } from "@/components/admin/RecordTypeTabs";
 import { Pager } from "@/components/ui/Pager";
 import { DebouncedSearchInput } from "@/components/ui/DebouncedSearchInput";
+import { DateRangeFilter } from "@/components/admin/DateRangeFilter";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { AuditPanel } from "./AuditPanel";
 
 type AppointmentRow = Awaited<ReturnType<typeof getAppointments>>["appointments"][number];
 type ConsultationRow = Awaited<ReturnType<typeof getConsultations>>["consultations"][number];
@@ -98,7 +103,18 @@ async function loadView(
   status: string,
   page: number,
   q: string,
+  action: string,
+  from?: string,
+  to?: string,
 ): Promise<{ total: number; table: React.ReactNode }> {
+  if (type === "audit") {
+    const { events, total } = await getAuditLog(action, page, dateRangeBounds(from, to));
+    return {
+      total,
+      table: <AuditPanel events={events} total={total} action={action} page={page} from={from} to={to} />,
+    };
+  }
+
   if (type === "consultations") {
     const { consultations, total } = await getConsultations(status, page, q);
     return {
@@ -135,26 +151,44 @@ async function loadView(
 export default async function OversightPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; status?: string; q?: string; page?: string }>;
+  searchParams: Promise<{
+    type?: string;
+    status?: string;
+    q?: string;
+    page?: string;
+    action?: string;
+    from?: string;
+    to?: string;
+  }>;
 }) {
   await requireAdmin();
-  const { type: typeParam, status: statusParam, q = "", page: pageParam } = await searchParams;
+  const {
+    type: typeParam,
+    status: statusParam,
+    q = "",
+    page: pageParam,
+    action = "all",
+    from,
+    to,
+  } = await searchParams;
 
   const type = resolveOversightType(typeParam);
   const status = resolveOversightStatus(type, statusParam);
   const page = Math.max(1, Number(pageParam) || 1);
 
-  const { total, table } = await loadView(type, status, page, q);
-  const totalPages = Math.max(1, Math.ceil(total / OVERSIGHT_PAGE_SIZE));
-  const noun = type === "consultations" ? "consultation" : "appointment";
+  const { total, table } = await loadView(type, status, page, q, action, from, to);
+  const pageSize = type === "audit" ? AUDIT_LOG_PAGE_SIZE : OVERSIGHT_PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const noun = type === "audit" ? "event" : type === "consultations" ? "consultation" : "appointment";
 
   return (
     <div className="mx-auto max-w-8xl space-y-5">
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">Oversight</h1>
         <p className="text-[13.5px] text-ink-muted">
-          Cross-doctor appointments and consultation records. Read-only — doctors manage their own
-          queue, cancellations, and notes from the doctor panel.
+          {type === "audit"
+            ? "Every state-changing action across the doctor panel and this console."
+            : "Cross-doctor appointments and consultation records. Read-only — doctors manage their own queue, cancellations, and notes from the doctor panel."}
         </p>
       </div>
 
@@ -170,34 +204,54 @@ export default async function OversightPage({
               {total === 1 ? "" : "s"}
             </p>
           </div>
-          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-            {/* No hidden type/status inputs any more — the debounced input
-                carries the whole existing query string through, so the record
-                type and status filter survive typing on their own. */}
-            <DebouncedSearchInput
-              value={q}
-              placeholder="Search by patient or doctor…"
-              label={`Search ${type}`}
-            />
-            {/* Remounted per type (`key`) so the <select> picks up the new
-                option list and the reset-to-"all" status, instead of showing
-                a stale value it no longer has an option for. */}
-            <StatusFilterSelect
-              key={type}
-              paramName="status"
-              defaultValue="all"
-              options={statusFiltersFor(type)}
-              label="Filter by status"
-            />
-          </div>
+          {/* The audit log filters by action and date; the two record tables
+              filter by status and search. Same row, different controls —
+              showing all of them at once would offer filters that silently do
+              nothing to the table underneath. */}
+          {type === "audit" ? (
+            <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+              <DateRangeFilter label="Events" />
+              <StatusFilterSelect
+                paramName="action"
+                defaultValue="all"
+                options={AUDIT_ACTION_FILTERS}
+                label="Filter by action"
+              />
+            </div>
+          ) : (
+            <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+              {/* No hidden type/status inputs any more — the debounced input
+                  carries the whole existing query string through, so the record
+                  type and status filter survive typing on their own. */}
+              <DebouncedSearchInput
+                value={q}
+                placeholder="Search by patient or doctor…"
+                label={`Search ${type}`}
+              />
+              {/* Remounted per type (`key`) so the <select> picks up the new
+                  option list and the reset-to-"all" status, instead of showing
+                  a stale value it no longer has an option for. */}
+              <StatusFilterSelect
+                key={type}
+                paramName="status"
+                defaultValue="all"
+                options={statusFiltersFor(type)}
+                label="Filter by status"
+              />
+            </div>
+          )}
         </div>
         {table}
-        <Pager
-          page={page}
-          totalPages={totalPages}
-          basePath="/admin/oversight"
-          searchParams={{ type, status, q }}
-        />
+        {/* The audit panel brings its own pager (its query string is action +
+            dates, not status + search), so this one is for the record tables. */}
+        {type === "audit" ? null : (
+          <Pager
+            page={page}
+            totalPages={totalPages}
+            basePath="/admin/oversight"
+            searchParams={{ type, status, q }}
+          />
+        )}
       </Card>
     </div>
   );

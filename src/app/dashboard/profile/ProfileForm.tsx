@@ -20,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 import { profileSchema, DAYS, DAY_LABELS, LANGUAGE_OPTIONS, type ProfileInput, type DayAvailability } from "@/lib/validation/profile";
-import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 import { updateProfileAction } from "@/lib/actions/profile";
 import { updateProfilePhotoAction, type PhotoActionResult } from "@/lib/actions/photo";
 import { initials } from "@/lib/format";
@@ -93,6 +92,7 @@ function isAvailableNow(availability: Record<string, DayAvailability>): boolean 
 
 export function ProfileForm({
   defaultValues,
+  specialties,
   verificationStatus,
   rejectionReason,
   verifiedAt,
@@ -106,6 +106,13 @@ export function ProfileForm({
   onPhotoAction = updateProfilePhotoAction,
 }: {
   defaultValues: ProfileInput;
+  /**
+   * The catalogue, from the server. Not imported as a constant any more:
+   * the list is a table an admin edits, so a client bundle can't hold it.
+   * The doctor's own current specialty is included even if it has since been
+   * retired — see specialtyOptions below.
+   */
+  specialties: string[];
   verificationStatus: string;
   rejectionReason: string | null;
   verifiedAt: string | null;
@@ -137,6 +144,17 @@ export function ProfileForm({
 }) {
   const [isPending, startTransition] = useTransition();
   const { push } = useToast();
+
+  /**
+   * A specialty can be retired from the catalogue while doctors still hold
+   * it. Dropping it from this list would silently reset the <select> to
+   * whatever sits first, and the next save would move a cardiologist to
+   * another field without anyone touching that control — so the current
+   * value stays selectable, and only its neighbours are the live catalogue.
+   */
+  const specialtyOptions = defaultValues.specialty && !specialties.includes(defaultValues.specialty)
+    ? [defaultValues.specialty, ...specialties]
+    : specialties;
 
   const [photo, setPhoto] = useState(photoUrl);
   const [isPhotoPending, startPhotoTransition] = useTransition();
@@ -343,7 +361,7 @@ export function ProfileForm({
             <div>
               <FieldLabel htmlFor="specialty" required>Primary specialization</FieldLabel>
               <Select id="specialty" aria-invalid={!!errors.specialty} {...register("specialty")}>
-                {SPECIALTY_OPTIONS.map((s) => (
+                {specialtyOptions.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
