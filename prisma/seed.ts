@@ -135,8 +135,46 @@ async function upsertVerifiedDoctor(
   await db.doctor.update({ where: { userId: user.id }, data: verifiedState });
 }
 
+/**
+ * The specialty catalogue, seeded from what used to be a hardcoded
+ * SPECIALTIES array. `update: {}` so a re-seed never overwrites keywords or
+ * ordering an admin has since edited — the same rule the doctor upserts
+ * follow.
+ *
+ * sortOrder decides both the order of every picker and, where keywords
+ * overlap, which specialty a WhatsApp patient is routed to first.
+ */
+const SPECIALTY_CATALOGUE: { name: string; keywords: string[] }[] = [
+  { name: "Cardiology", keywords: ["chest pain", "chest", "palpitation", "heart", "blood pressure"] },
+  { name: "Dermatology", keywords: ["skin", "rash", "acne", "hair loss", "hair fall", "hair", "nail", "allergy"] },
+  { name: "Dentist", keywords: ["tooth", "teeth", "gum", "dental", "cavity"] },
+  {
+    name: "Neurology",
+    keywords: ["headache", "migraine", "seizure", "numbness", "dizzi", "muscle weakness", "muscle spasm", "tremor", "vision", "eye", "blurred", "double vision"],
+  },
+  { name: "Orthopedics", keywords: ["bone", "joint", "fracture", "back pain", "sports injury", "sprain"] },
+  { name: "ENT", keywords: ["ear", "nose", "throat", "sinus", "hearing"] },
+  { name: "Psychiatry", keywords: ["anxiety", "depression", "stress", "sleep", "mental health"] },
+  { name: "Gynecology", keywords: ["pregnan", "menstrual", "period", "reproductive"] },
+  { name: "Pediatrics", keywords: ["child", "infant", "baby", "toddler"] },
+  { name: "General Physician", keywords: [] },
+];
+
 async function main() {
   console.log("Seeding dev data…");
+
+  // --- Specialty catalogue (every doctor below picks from it) ---
+  for (const [index, specialty] of SPECIALTY_CATALOGUE.entries()) {
+    await db.specialty.upsert({
+      where: { name: specialty.name },
+      update: {},
+      create: {
+        name: specialty.name,
+        sortOrder: index + 1,
+        keywords: JSON.stringify(specialty.keywords),
+      },
+    });
+  }
 
   // --- Admin account ---
   const adminPasswordHash = await hash("AdminPass123!", ARGON2_OPTIONS);

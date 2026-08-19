@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { isAssignableSpecialty } from "@/lib/data/specialties";
 import { requireAdmin } from "@/lib/auth/guards";
 import { logAudit } from "@/lib/auth/audit";
 import { getClientIp } from "@/lib/request-info";
@@ -85,6 +86,13 @@ export async function adminUpdateDoctorProfileAction(doctorId: string, input: un
 
   const doctor = await db.doctor.findUnique({ where: { id: doctorId }, include: { user: true } });
   if (!doctor) return { success: false, error: "Doctor not found." };
+
+  // The catalogue is a table now, so membership can't be a zod enum — see
+  // specialtyField in src/lib/validation/fields.ts. This is the other half
+  // of that check, and the only one that is actually a boundary.
+  if (!(await isAssignableSpecialty(data.specialty, doctor.specialty))) {
+    return { success: false, error: "Check the highlighted fields.", fieldErrors: { specialty: "Choose a specialty" } };
+  }
 
   const emailChanged = data.email !== doctor.user.email;
   if (emailChanged) {

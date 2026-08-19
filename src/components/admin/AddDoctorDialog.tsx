@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UserPlus, Copy, Check } from "lucide-react";
 import { addDoctorSchema, type AddDoctorInput } from "@/lib/validation/users";
-import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
 import { addDoctorAction } from "@/lib/actions/users";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -19,7 +18,8 @@ import { useToast } from "@/components/ui/Toast";
  * out-of-band. The plaintext is never stored and never shown again, so the
  * reveal stage can only be dismissed by an explicit "Done".
  */
-export function AddDoctorDialog() {
+/** `specialties` comes from the catalogue table via the page — see src/lib/data/specialties.ts. */
+export function AddDoctorDialog({ specialties }: { specialties: string[] }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<{ name: string; tempPassword: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -131,7 +131,7 @@ export function AddDoctorDialog() {
                     <option value="" disabled>
                       Choose a specialty
                     </option>
-                    {SPECIALTY_OPTIONS.map((specialty) => (
+                    {specialties.map((specialty) => (
                       <option key={specialty} value={specialty}>
                         {specialty}
                       </option>

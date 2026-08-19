@@ -12,6 +12,17 @@ vi.mock("@/lib/auth/guards", () => ({ requireAdmin: requireAdminMock }));
 vi.mock("@/lib/auth/audit", () => ({ logAudit: logAuditMock }));
 vi.mock("@/lib/request-info", () => ({ getClientIp: vi.fn().mockResolvedValue("1.2.3.4") }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+/**
+ * The specialty catalogue is a table, so membership is a server-side lookup
+ * rather than a zod enum. Stubbed with the real check's shape — not a
+ * blanket `true` — so "Astrology" is still rejected here for the reason it
+ * would be in production.
+ */
+vi.mock("@/lib/data/specialties", () => ({
+  isAssignableSpecialty: async (name: string, current?: string | null) =>
+    (current != null && name === current) || ["Cardiology", "Dermatology", "Pediatrics"].includes(name),
+}));
+
 vi.mock("@/lib/db", () => ({
   db: {
     doctor: {

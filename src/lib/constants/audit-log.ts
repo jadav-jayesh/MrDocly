@@ -12,4 +12,8 @@ export const AUDIT_ACTION_FILTERS = [
   { value: "queue.present", label: "Patient presented" },
   { value: "queue.skip", label: "Patient skipped" },
   { value: "profile.update", label: "Profile updated" },
+  { value: "specialty.create", label: "Specialty added" },
+  { value: "specialty.update", label: "Specialty edited" },
+  { value: "specialty.retire", label: "Specialty retired" },
+  { value: "specialty.activate", label: "Specialty reactivated" },
 ] as const;

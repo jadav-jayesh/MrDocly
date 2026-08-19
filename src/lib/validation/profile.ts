@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { requiredInt } from "@/lib/validation/fields";
-import { SPECIALTY_OPTIONS } from "@/lib/validation/auth";
+import { requiredInt, specialtyField } from "@/lib/validation/fields";
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const DAY_LABELS: Record<(typeof DAYS)[number], string> = {
@@ -92,7 +91,7 @@ export function normalizeDayAvailability(raw: unknown): DayAvailability {
 
 export const profileSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  specialty: z.enum(SPECIALTY_OPTIONS),
+  specialty: specialtyField,
   qualification: z.string().trim().min(2),
   registrationNumber: z.string().trim().min(3),
   city: z.string().trim().min(2),

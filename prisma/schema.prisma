@@ -548,9 +548,9 @@ model Payout {
 
   /// "draft" (entries locked, money not sent) | "processing" | "paid" |
   /// "failed" (entries released back to payable).
-  status String @default("draft")
+  status        String  @default("draft")
   /// "manual_bank" (a human transfers and records the UTR) | "phonepe_payout"
-  method String @default("manual_bank")
+  method        String  @default("manual_bank")
   /// UTR or PhonePe payout id — the proof the money left.
   reference     String?
   failureReason String?
@@ -571,9 +571,9 @@ model Payout {
 /// src/lib/data/settings.ts creates this row with placeholder values on
 /// first read if it doesn't exist yet, so no seed step is required.
 model PlatformSettings {
-  id               String   @id @default("default")
-  supportEmail     String   @default("support@mrdocly.test")
-  supportWhatsapp  String   @default("+910000000000")
+  id              String @id @default("default")
+  supportEmail    String @default("support@mrdocly.test")
+  supportWhatsapp String @default("+910000000000")
 
   /// The WhatsApp business number patients message to book — the one behind
   /// WHATSAPP_PHONE_NUMBER_ID. Stored separately because that env var is a
@@ -586,7 +586,7 @@ model PlatformSettings {
   /// parses as a valid number would be printed onto posters pointing at a
   /// number nobody answers. Empty is the only value that can't be mistaken
   /// for configured.
-  bookingWhatsapp  String   @default("")
+  bookingWhatsapp String @default("")
 
   /// Platform commission (percent of the consultation fee) charged to any
   /// doctor who has no explicit override of their own. See
@@ -613,5 +613,44 @@ model PlatformSettings {
   /// the next run rather than spending a transfer fee on ₹50.
   minPayoutPaise Int @default(50000)
 
-  updatedAt        DateTime @updatedAt
+  updatedAt DateTime @updatedAt
+}
+
+/// The catalogue of medical specialties a doctor can hold.
+///
+/// This used to be a hardcoded `SPECIALTIES` array in
+/// src/lib/validation/auth.ts, which made adding one a code change and a
+/// deploy. It is a table so operations can extend it, and a *catalogue*
+/// rather than a foreign key on Doctor: `Doctor.specialty` still stores the
+/// name. A `specialtyId` relation is the more normalised shape, but it turns
+/// every `select: { specialty: true }` in the app into a join for integrity
+/// that this model gets more cheaply — rows are deactivated rather than
+/// deleted, and a rename rewrites the doctors that hold it inside the same
+/// transaction (see renameSpecialtyAction). Nothing here blocks moving to a
+/// relation later.
+model Specialty {
+  id   String @id @default(cuid())
+  name String @unique
+
+  /// Retired rather than removed. Deleting a specialty would orphan every
+  /// doctor holding that name — inactive keeps them intact and merely stops
+  /// the specialty being offered to anyone new.
+  active Boolean @default(true)
+
+  /// Display order in every picker. Ties break on name, so leaving these all
+  /// at 0 yields alphabetical.
+  sortOrder Int @default(0)
+
+  /// JSON-encoded string array of symptom keywords that route a WhatsApp
+  /// patient to this specialty, e.g. ["tooth","teeth","gum"]. Lives here and
+  /// not in code for the reason the table exists at all: a specialty an
+  /// admin can add but whose symptoms nothing can match is only half
+  /// dynamic, and the half that's missing fails silently — the patient just
+  /// sees the generic doctor list. See src/lib/symptom-routing.ts.
+  keywords String @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
 }

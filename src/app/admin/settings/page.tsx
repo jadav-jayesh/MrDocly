@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import { SlidersHorizontal, UserRound } from "lucide-react";
+import { SlidersHorizontal, UserRound, Stethoscope } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getPlatformSettings } from "@/lib/data/settings";
 import { getBusinessDisplayNumber } from "@/lib/whatsapp-api";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { SettingsForm } from "./SettingsForm";
 import { AdminAccountPanel } from "./AdminAccountPanel";
+import { SpecialtiesPanel } from "./SpecialtiesPanel";
+import { getSpecialtyAdminRows } from "@/lib/data/specialties";
 
 const SETTINGS_TABS = [
   { value: "platform", label: "Platform", icon: SlidersHorizontal },
+  { value: "specialties", label: "Specialties", icon: Stethoscope },
   { value: "account", label: "My account", icon: UserRound },
 ] as const;
 
@@ -22,7 +25,11 @@ function SettingsShell({ tab, children }: { tab: string; children: React.ReactNo
       <div>
         <h1 className="font-semibold text-[1.375rem] text-ink">Settings</h1>
         <p className="text-[13.5px] text-ink-muted">
-          {tab === "account" ? "Your own admin account details." : "Platform-wide configuration."}
+          {tab === "account"
+            ? "Your own admin account details."
+            : tab === "specialties"
+              ? "The list every doctor picks from, and every patient filters by."
+              : "Platform-wide configuration."}
         </p>
       </div>
 
@@ -30,7 +37,7 @@ function SettingsShell({ tab, children }: { tab: string; children: React.ReactNo
         label="Settings section"
         value={tab}
         options={SETTINGS_TABS}
-        hrefFor={(next) => (next === "account" ? "/admin/settings?tab=account" : "/admin/settings")}
+        hrefFor={(next) => (next === "platform" ? "/admin/settings" : `/admin/settings?tab=${next}`)}
       />
 
       {children}
@@ -47,8 +54,16 @@ export default async function SettingsPage({
   const { tab: tabParam } = await searchParams;
 
   // Returned early rather than branching inside one render: the platform tab
-  // needs a network call to Meta, and nobody opening their own account details
-  // should be waiting on it.
+  // needs a network call to Meta, and nobody opening another tab should be
+  // waiting on it.
+  if (tabParam === "specialties") {
+    return (
+      <SettingsShell tab="specialties">
+        <SpecialtiesPanel specialties={await getSpecialtyAdminRows()} />
+      </SettingsShell>
+    );
+  }
+
   if (tabParam === "account") {
     return (
       <SettingsShell tab="account">
