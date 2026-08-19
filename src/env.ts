@@ -52,6 +52,20 @@ export const env = createEnv({
     /** Auth for src/app/api/payments/phonepe-webhook/route.ts — unset disables that route (401s everything), sweep polling still works. */
     PHONEPE_WEBHOOK_USERNAME: z.string().optional(),
     PHONEPE_WEBHOOK_PASSWORD: z.string().optional(),
+
+    /**
+     * How much data must sit behind the "doctors rate MrDocly" numbers on
+     * /doctor before they are published. See src/lib/platform-rating.ts for
+     * why a thin average is worse than no average.
+     *
+     * Configurable because the right line moves with the roster, and because
+     * the defaults are unreachable on a small one: a doctor may hold exactly
+     * one rating, so the average cannot clear 20 responses until there are 20
+     * verified doctors. A staging deployment that wants to see the real
+     * component lowers these rather than editing code.
+     */
+    PLATFORM_MIN_RATINGS: z.coerce.number().int().min(1).default(20),
+    PLATFORM_MIN_DOCTORS: z.coerce.number().int().min(1).default(25),
   },
   experimental__runtimeEnv: {},
 });

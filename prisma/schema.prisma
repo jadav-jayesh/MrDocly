@@ -131,6 +131,7 @@ model Doctor {
   consultations         Consultation[]
   availabilityOverrides DoctorAvailabilityOverride[]
   reviews               Review[]
+  platformReview        PlatformReview?
   earningEntries        EarningEntry[]
   payouts               Payout[]
   payoutAccounts        DoctorPayoutAccount[]
@@ -363,6 +364,44 @@ model Review {
   createdAt   DateTime @default(now())
 
   @@index([doctorId])
+}
+
+/// A doctor's rating OF MrDocly itself — the other direction from `Review`,
+/// which is a patient rating a doctor. Kept as its own model rather than a
+/// column on Doctor because a rating has a body (comment, when it was given,
+/// when it was last changed) and because the two ratings are aggregated for
+/// different audiences: `Doctor.rating` sells a doctor to patients, this one
+/// sells MrDocly to doctors.
+///
+/// One row per doctor, enforced by the unique doctorId: this is "how do you
+/// rate the product", not a stream of feedback, so a doctor changing their
+/// mind should move their score rather than stack a second vote onto the
+/// average.
+model PlatformReview {
+  id       String @id @default(cuid())
+  doctorId String @unique
+  doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  /// 1-5. Not a Float: a doctor taps a star, and storing 4.5 would imply a
+  /// precision the input never had.
+  rating  Int
+  comment String?
+
+  /// Whether this doctor agreed to their comment appearing on the public
+  /// /doctor page under their name, specialty and city.
+  ///
+  /// Defaults to false and is asked for explicitly, because the form that
+  /// collects the rating promises the score is only ever published as an
+  /// anonymous average. Turning private feedback into marketing without
+  /// asking would break that promise, and a doctor's name beside a quote is
+  /// not something an average makes reversible.
+  sharePublicly Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  /// Distinct from createdAt so an edited rating is visibly an edit — the
+  /// public average has to be defensible, and "when did this score change"
+  /// is the first question anyone asks of it.
+  updatedAt DateTime @updatedAt
 }
 
 /// The clinical record for one appointment. Subjective/Objective/

@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { requireDoctor } from "@/lib/auth/guards";
 import { getDashboardStats, getUpcomingAppointments } from "@/lib/data/dashboard";
+import { getPlatformReviewForDoctor } from "@/lib/data/platform-reviews";
 import { initials } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
+import { RatePlatformCard } from "@/components/dashboard/RatePlatformCard";
 
 export const metadata: Metadata = { title: "Dashboard — MrDocly" };
 export const dynamic = "force-dynamic";
@@ -70,9 +72,10 @@ function isToday(value: Date): boolean {
 export default async function DashboardPage() {
   const user = await requireDoctor();
   const today = new Date();
-  const [stats, upcoming] = await Promise.all([
+  const [stats, upcoming, platformReview] = await Promise.all([
     getDashboardStats(user.doctorId, today),
     getUpcomingAppointments(user.doctorId),
+    getPlatformReviewForDoctor(user.doctorId),
   ]);
 
   return (
@@ -243,6 +246,8 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <RatePlatformCard existing={platformReview} />
     </div>
   );
 }
