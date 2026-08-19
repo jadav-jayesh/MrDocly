@@ -81,6 +81,25 @@ export function bookingDeepLink(input: {
  * without it, two short numbers sharing a few trailing digits would compare
  * equal.
  */
+/**
+ * Whether a configured WhatsApp number is real enough to publish a link to.
+ *
+ * `PlatformSettings.supportWhatsapp` ships as `+910000000000`, and a deploy
+ * that never changed it must not have that placeholder rendered as a support
+ * channel — a wa.me link to a number nobody owns is worse than showing only
+ * the email, because it looks like a working option.
+ *
+ * Rejects anything too short to be a real MSISDN, and anything whose digits
+ * are all the same — which is every placeholder anyone writes by hand.
+ */
+export function isUsableWaNumber(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const digits = normalizeWaNumber(raw);
+  if (digits.length < 10) return false;
+  // Country code aside, a subscriber number of one repeated digit is nobody.
+  return !/^(\d)\1+$/.test(digits.slice(2));
+}
+
 export function isSameWaNumber(a: string, b: string): boolean {
   // The trunk prefix REPLACES the country code rather than sitting in front
   // of it — "07574064208" and "+917574064208" share the subscriber digits

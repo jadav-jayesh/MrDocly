@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isSameWaNumber,
+  isUsableWaNumber,
   bookingDeepLink,
   bookingMessage,
   doctorTag,
@@ -103,5 +104,25 @@ describe("isSameWaNumber", () => {
     expect(isSameWaNumber("07574064208", "917574064208")).toBe(
       isSameWaNumber("917574064208", "07574064208"),
     );
+  });
+});
+
+describe("isUsableWaNumber", () => {
+  it("accepts a real number", () => {
+    expect(isUsableWaNumber("+91 75740 64208")).toBe(true);
+    expect(isUsableWaNumber("919876543210")).toBe(true);
+  });
+
+  it("rejects the placeholder PlatformSettings ships with", () => {
+    // The whole point: a deploy that never set a support line must show the
+    // email alone, not a wa.me link to a number nobody owns.
+    expect(isUsableWaNumber("+910000000000")).toBe(false);
+  });
+
+  it("rejects hand-written filler and anything too short", () => {
+    expect(isUsableWaNumber("+91 99999 99999")).toBe(false);
+    expect(isUsableWaNumber("12345")).toBe(false);
+    expect(isUsableWaNumber("")).toBe(false);
+    expect(isUsableWaNumber(null)).toBe(false);
   });
 });

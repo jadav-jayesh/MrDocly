@@ -231,6 +231,40 @@ export const doctorProfile = {
   },
 };
 
+/** Copy for /contact — see pages/ContactPage.jsx. */
+export const contactPage = {
+  // Just "Back": this page is reached from links on every other page, so
+  // naming a destination would be wrong more often than right.
+  back: "Back",
+  title: "Support and contact",
+  lede: "One place for doctors already using MrDocly and clinics thinking about it. A real person answers — there is no ticket queue to get lost in.",
+  channels: {
+    whatsapp: {
+      title: "Message us on WhatsApp",
+      body: "Fastest for anything urgent — a booking that did not arrive, a payout question, a patient who cannot reach you.",
+      action: "Open WhatsApp",
+      message: "Hi MrDocly, I need some help.",
+    },
+    email: {
+      title: "Email us",
+      body: "Better for anything with detail: account changes, verification documents, billing, or a demo for your clinic.",
+      subject: "MrDocly enquiry",
+    },
+  },
+  // Rendered while the channels load and if the request fails. Says what is
+  // happening without inventing an address to fill the space.
+  loading: "Loading contact details…",
+  hours: {
+    title: "When we reply",
+    body: "Monday to Saturday, 9am to 7pm IST. Messages outside those hours are answered the next working morning.",
+  },
+  patients: {
+    title: "Are you a patient?",
+    body: "You do not need an account or this page — book any verified doctor straight from WhatsApp.",
+    action: "Browse doctors",
+  },
+};
+
 export const audiencePanels = {
   patients: {
     label: "For Patients",

@@ -59,6 +59,7 @@ const landingRewrites = [
   // ends with `try_files $uri $uri/ /index.html`, which already hands any
   // unmatched path to the landing SPA.
   { source: "/doctors/:id", destination: `${LANDING_DEV_URL}/doctors/:id` },
+  { source: "/contact", destination: `${LANDING_DEV_URL}/contact` },
   { source: "/privacy", destination: `${LANDING_DEV_URL}/privacy` },
   { source: "/terms", destination: `${LANDING_DEV_URL}/terms` },
   // The landing calls /api/doctors for its live doctor list; Nginx rewrites
