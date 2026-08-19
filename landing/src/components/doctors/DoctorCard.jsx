@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Baby, Brain, Clock, Flower2, Globe, HeartPulse, Smile, Sparkles, Star,
   Stethoscope, BadgeCheck,
@@ -41,7 +42,7 @@ export const SPECIALTY_STYLES = {
  *  new specialty added in the product renders correctly instead of blank. */
 const SPECIALTY_FALLBACK = { icon: Stethoscope, ink: "#41506e", soft: "#f1f5f9" };
 
-function specialtyStyle(name) {
+export function specialtyStyle(name) {
   return SPECIALTY_STYLES[name] ?? SPECIALTY_FALLBACK;
 }
 
@@ -81,7 +82,8 @@ export function DoctorCard({ doctor, index, railWidth = false }) {
       // appear immediately, not wait out a stagger it was never part of.
       delay={Math.min(index, 3) * 70}
       className={cn(
-        "card card-interactive flex w-full flex-col p-5",
+        // `relative` anchors the name's stretched overlay below.
+        "card card-interactive relative flex w-full flex-col p-5",
         railWidth && "w-[17.5rem] shrink-0 snap-start sm:w-[19rem]",
       )}
     >
@@ -97,7 +99,21 @@ export function DoctorCard({ doctor, index, railWidth = false }) {
         </span>
       </div>
 
-      <h3 className="mt-4 text-[1.0625rem] font-bold leading-snug text-ink">{doctor.name}</h3>
+      <h3 className="mt-4 text-[1.0625rem] font-bold leading-snug text-ink">
+        {/* The link is on the name, but its ::after covers the whole card, so
+            the entire surface is clickable while the accessible name stays
+            "Dr. Ananya Deshmukh" rather than the card's whole contents. The
+            WhatsApp button sits above it on z-10 and keeps its own target. */}
+        <Link
+          to={`/doctors/${doctor.id}`}
+          // Handed to the profile so arriving from a card paints immediately
+          // instead of showing a skeleton for data already on screen.
+          state={{ doctor }}
+          className="rounded-sm after:absolute after:inset-0 after:content-[''] hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        >
+          {doctor.name}
+        </Link>
+      </h3>
 
       <p className="mt-1 text-[13px] font-semibold" style={{ color: style.ink }}>
         {doctor.specialty}
@@ -144,7 +160,9 @@ export function DoctorCard({ doctor, index, railWidth = false }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Book ${doctor.name} on WhatsApp`}
-          className="btn btn-whatsapp size-12 shrink-0 rounded-full p-0"
+          // Above the name's stretched overlay, or the card's link would
+          // swallow every tap on this button.
+          className="btn btn-whatsapp relative z-10 size-12 shrink-0 rounded-full p-0"
         >
           <WhatsAppGlyph className="size-[22px]" />
         </a>
@@ -160,14 +178,18 @@ export function DoctorCard({ doctor, index, railWidth = false }) {
  * stored, and a broken or since-deleted URL must degrade to the initials
  * rather than to a browser's broken-image glyph on a page about trust.
  */
-function Avatar({ doctor, style, Icon }) {
+export function Avatar({ doctor, style, Icon, size = "size-[4.5rem]", initialsClass = "text-[1.25rem]", badgeClass = "size-7", badgeIconClass = "size-3.5" }) {
   const [broken, setBroken] = useState(false);
   const showPhoto = Boolean(doctor.photoUrl) && !broken;
 
   return (
-    <span className="relative shrink-0">
+    // `w-fit self-start` matters in a column flex parent (the profile header on
+    // mobile): without it this span stretches the full row width and the
+    // absolutely-positioned specialty badge lands at the far right, detached
+    // from the face it belongs to.
+    <span className="relative w-fit shrink-0 self-start">
       <span
-        className="grid size-[4.5rem] place-items-center overflow-hidden rounded-full ring-1 ring-black/5"
+        className={cn("grid place-items-center overflow-hidden rounded-full ring-1 ring-black/5", size)}
         style={{ backgroundColor: style.soft }}
       >
         {showPhoto ? (
@@ -182,7 +204,7 @@ function Avatar({ doctor, style, Icon }) {
         ) : (
           <span
             aria-hidden
-            className="text-[1.25rem] font-bold tracking-tight"
+            className={cn("font-bold tracking-tight", initialsClass)}
             style={{ color: style.ink }}
           >
             {initialsOf(doctor.name)}
@@ -195,10 +217,13 @@ function Avatar({ doctor, style, Icon }) {
           disappears at card size, which is the whole job of this element. */}
       <span
         aria-hidden
-        className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full border-2 border-surface text-white shadow-[var(--shadow-xs)]"
+        className={cn(
+          "absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full border-2 border-surface text-white shadow-[var(--shadow-xs)]",
+          badgeClass,
+        )}
         style={{ backgroundColor: style.ink }}
       >
-        <Icon className="size-3.5" strokeWidth={2.4} />
+        <Icon className={badgeIconClass} strokeWidth={2.4} />
       </span>
     </span>
   );

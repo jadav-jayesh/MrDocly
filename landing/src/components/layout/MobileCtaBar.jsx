@@ -30,15 +30,33 @@ export function MobileCtaBar() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const anchor = document.querySelector("[data-primary-cta]");
-    if (!anchor) {
-      setVisible(true);
-      return;
-    }
+    let observer;
 
-    const observer = new IntersectionObserver(([entry]) => setVisible(!entry.isIntersecting));
-    observer.observe(anchor);
-    return () => observer.disconnect();
+    const attach = () => {
+      const anchor = document.querySelector("[data-primary-cta]");
+      if (!anchor) return false;
+      observer = new IntersectionObserver(([entry]) => setVisible(!entry.isIntersecting));
+      observer.observe(anchor);
+      return true;
+    };
+
+    if (attach()) return () => observer.disconnect();
+
+    // No CTA in the DOM yet. On the landing page that means this page simply
+    // has none and the bar belongs on screen throughout. On a doctor profile
+    // it means the roster has not arrived — that page renders its button only
+    // once it knows the fee — so keep watching, or the bar would sit under a
+    // duplicate of itself for the rest of the visit.
+    setVisible(true);
+    const mutations = new MutationObserver(() => {
+      if (attach()) mutations.disconnect();
+    });
+    mutations.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      mutations.disconnect();
+      observer?.disconnect();
+    };
   }, []);
 
   return (

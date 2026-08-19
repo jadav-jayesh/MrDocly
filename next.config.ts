@@ -55,6 +55,10 @@ const landingRewrites = [
   // routes here when they appear.
   { source: "/doctor", destination: `${LANDING_DEV_URL}/doctor` },
   { source: "/doctors", destination: `${LANDING_DEV_URL}/doctors` },
+  // A single doctor's public profile. Production needs no equivalent: Nginx
+  // ends with `try_files $uri $uri/ /index.html`, which already hands any
+  // unmatched path to the landing SPA.
+  { source: "/doctors/:id", destination: `${LANDING_DEV_URL}/doctors/:id` },
   { source: "/privacy", destination: `${LANDING_DEV_URL}/privacy` },
   { source: "/terms", destination: `${LANDING_DEV_URL}/terms` },
   // The landing calls /api/doctors for its live doctor list; Nginx rewrites

@@ -177,6 +177,60 @@ export const doctorsDirectory = {
   },
 };
 
+/** Copy for a single doctor's profile at /doctors/:id — see pages/DoctorProfile.jsx. */
+export const doctorProfile = {
+  back: "All doctors",
+  verified: "Verified by MrDocly",
+  bookLabel: "Book on WhatsApp",
+  // Same sentence the card's button sends, so the bot routes an arrival from
+  // either surface identically.
+  bookMessage: (name, specialty) =>
+    `Hi MrDocly 👋 Let's book my appointment with ${name} (${specialty})!`,
+  bookHint: "No app, no account — the chat opens with your details filled in.",
+  feeLabel: "Consultation fee",
+  experience: (years) =>
+    years > 0 ? `${years}+ years of experience` : "Newly verified on MrDocly",
+  noReviews: "No reviews yet",
+  labels: {
+    nextSlot: "Next available",
+  },
+  // The three promises that make tapping the button feel safe. Each one is
+  // something the product actually does, not a slogan: admin verification,
+  // instant confirmation, and the 30-minute WhatsApp reminder.
+  assurances: {
+    verified: "Credentials checked by our team before this profile went live",
+    instant: "Slot confirmed in the chat, not hours later by phone",
+    reminders: "Reminder on WhatsApp before your appointment",
+  },
+  stepsHeading: "What happens after you tap",
+  // Four of the six steps the homepage explains. The two this visitor has
+  // already done — starting a chat and being matched to a specialty — are
+  // dropped, because they chose this doctor themselves.
+  steps: [
+    { title: "The chat opens", body: "With your chosen doctor already filled in." },
+    { title: "Pick a slot", body: "See real availability and choose a day and time." },
+    { title: "Confirm and pay", body: "Confirm the appointment and pay in the same chat." },
+    { title: "Get reminded", body: "Confirmation straight away, then a reminder before you go." },
+  ],
+  relatedHeading: (specialty) => `More ${specialty} doctors`,
+  // Shown when the rail had to reach outside this specialty to fill itself.
+  relatedFallbackHeading: "Other verified doctors",
+  states: {
+    // Distinct from "error": the list loaded fine and this id simply was not
+    // in it — an unverified, deactivated or mistyped doctor. Telling someone
+    // to "try again" would be advice that cannot work.
+    notFound: "We couldn't find that doctor",
+    notFoundHint:
+      "The profile may have been removed, or the link may be out of date. Browse the full list instead.",
+    notFoundAction: "See all doctors",
+    error: "We couldn't load this profile just now",
+    errorFallback: "You can still book on WhatsApp — we'll match you with the right doctor.",
+    errorAction: "Try again",
+    ask: "Ask on WhatsApp",
+    askMessage: "Hi MrDocly, I'm looking for a doctor.",
+  },
+};
+
 export const audiencePanels = {
   patients: {
     label: "For Patients",
