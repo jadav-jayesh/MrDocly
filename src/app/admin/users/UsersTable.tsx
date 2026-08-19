@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-import { UserX, UserCheck, Eye, Users } from "lucide-react";
+import { UserX, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { User, Doctor } from "@prisma/client";
 import { USER_FILTERS, type UserTab } from "@/lib/constants/users";
@@ -16,8 +16,11 @@ import { ResetPasswordDialog } from "@/components/admin/ResetPasswordDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DebouncedSearchInput } from "@/components/ui/DebouncedSearchInput";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { InitialsAvatar } from "@/components/dashboard/AccountBadge";
 
-type UserRow = User & { doctor: Pick<Doctor, "id" | "specialty" | "verificationStatus"> | null };
+type UserRow = User & {
+  doctor: Pick<Doctor, "id" | "specialty" | "verificationStatus" | "photoUrl"> | null;
+};
 
 export function UsersTable({
   users,
@@ -65,24 +68,55 @@ export function UsersTable({
     {
       key: "user",
       header: "User",
+      // Nothing wraps anywhere in this table any more. Wrapping is what lets
+      // a narrow viewport squeeze a column instead of overflowing, and the
+      // squeeze is the thing being fixed: every column is rendered at every
+      // width now, and the table scrolls sideways inside its own
+      // `overflow-x-auto` when they don't all fit.
+      //
+      // Not pinned with `sticky`, though it's tempting: a pinned first column
+      // keeps taking pointer events over whatever scrolls beneath it, and a
+      // Reject button parked under it can't be tapped at all.
+      headerClassName: "whitespace-nowrap",
+      cellClassName: "whitespace-nowrap",
       render: (user) => (
-        <>
-          <p className="font-medium text-ink">
-            {user.name}
-            {user.id === currentUserId ? <span className="ml-1.5 text-[11px] font-semibold text-brand">(you)</span> : null}
-          </p>
-          {/* Both of these fold into the name cell on phones rather than
-              claiming columns of their own: three columns plus actions do not
-              fit 390px without wrapping every name onto three lines. The
-              email is detail and simply drops; the verification badge is the
-              reason an admin is on this page, so it moves here instead. */}
-          <p className="hidden text-[12px] text-ink-muted sm:block">{user.email}</p>
-          {user.doctor ? (
-            <span className="mt-1 inline-flex sm:hidden">
-              <StatusBadge status={user.doctor.verificationStatus} />
-            </span>
-          ) : null}
-        </>
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {/* Photo when the doctor has uploaded one, initials when they
+              haven't — never a generic silhouette, which tells an admin
+              scanning the list nothing and looks identical on every row.
+              Admins have no Doctor record and so never have a photo. */}
+          {user.doctor?.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- locally-uploaded file under public/
+            <img
+              src={user.doctor.photoUrl}
+              alt=""
+              className="size-8 shrink-0 rounded-full object-cover sm:size-9"
+              style={{ boxShadow: "var(--edge-light)" }}
+            />
+          ) : (
+            <InitialsAvatar name={user.name} className="size-8 sm:size-9" />
+          )}
+          <div>
+            <p className="font-medium text-ink">
+              {/* The name is the row's own link to the doctor — the whole row
+                  can't be one (it holds buttons), and hunting for a 32px eye
+                  icon at the far right was the only way in before. Admins
+                  have no detail page, so theirs stays plain text. */}
+              {user.doctor ? (
+                <Link href={`/admin/doctors/${user.doctor.id}`} className="hover:text-brand hover:underline">
+                  {user.name}
+                </Link>
+              ) : (
+                user.name
+              )}
+              {user.id === currentUserId ? <span className="ml-1.5 text-[11px] font-semibold text-brand">(you)</span> : null}
+            </p>
+            {/* The email stays at every width now. It's the only field that
+                tells two accounts with the same name apart, and it was the
+                first thing dropped on the screens where that matters most. */}
+            <p className="text-[12px] text-ink-muted">{user.email}</p>
+          </div>
+        </div>
       ),
     },
     ...(isDoctorTab
@@ -90,16 +124,12 @@ export function UsersTable({
           {
             key: "specialty",
             header: "Specialty",
-            // xl, not md: the sidebar eats 240px from `lg` up, so this column
-            // would arrive exactly when the room for it does not.
-            hideBelow: "xl",
-            cellClassName: "text-ink-soft",
+            headerClassName: "whitespace-nowrap",
+            cellClassName: "whitespace-nowrap text-ink-soft",
             render: (user) => user.doctor?.specialty ?? "—",
           },
           {
             key: "verification",
-            // Shown in the name cell below `sm` — see the comment there.
-            hideBelow: "sm",
             header: "Verification",
             render: (user) => (user.doctor ? <StatusBadge status={user.doctor.verificationStatus} /> : "—"),
           },
@@ -107,10 +137,6 @@ export function UsersTable({
       : []),
     {
       key: "account",
-      // Hidden below `xl`. Something has to give or the Actions column is
-      // clipped mid-icon, and this is the one that repeats what the row's own
-      // actions already say: a deactivated account shows Reactivate.
-      hideBelow: "xl",
       header: "Account",
       render: (user) => <StatusBadge status={user.active ? "active" : "inactive"} />,
     },
@@ -137,17 +163,9 @@ export function UsersTable({
             {user.doctor?.verificationStatus === "pending" ? (
               <DoctorActions doctorId={user.doctor.id} doctorName={user.name} />
             ) : null}
-            {user.doctor ? (
-              <Button asChild size="sm" variant="ghost" className="size-8 px-0 sm:size-9">
-                <Link
-                  href={`/admin/doctors/${user.doctor.id}`}
-                  aria-label="View doctor details"
-                  title="View doctor details"
-                >
-                  <Eye className="size-4" aria-hidden />
-                </Link>
-              </Button>
-            ) : null}
+            {/* No "View" icon: the name in the first cell is the link now,
+                and two controls to the same page in one row is one too many
+                in a column this tight. */}
             {!isSelf ? <ResetPasswordDialog userId={user.id} userName={user.name} /> : null}
             {isSelf ? (
               <Button
