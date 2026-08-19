@@ -32,10 +32,14 @@ export const doctorResources = {
   // destinations the page itself already owns. "For patients" is deliberately
   // not repeated here: it is the first item in the nav above, and the mobile
   // drawer flattens both lists into one, where it would appear twice.
-  items: [
-    { label: "Help centre", href: "#support" },
-    { label: "Contact us", href: "#contact" },
-  ],
+  // Both pointed at #support / #contact, anchors that existed on no page, so
+  // every one of these did nothing when clicked. One real destination now,
+  // because they were the same question in different words — and "Help
+  // centre" is not offered at all, since there are no articles behind it.
+  // One entry, not two. "Support" and "Contact us" were separate items
+  // pointing at the same page — a menu that offers the same destination
+  // twice makes a visitor wonder which one they wanted.
+  items: [{ label: "Support", to: "/contact" }],
 };
 
 export const doctorHeaderCtas = {
@@ -341,30 +345,63 @@ export const doctorHowItWorks = {
 
 export const doctorTestimonials = {
   headingLines: ["Loved by doctors", "and their patients"],
-  lede: "Join thousands of doctors who are growing their practice with MrDocly.",
-  stats: [
-    { value: "4.8", scale: "/5", label: "Doctor rating", rating: 5 },
-    { value: "1,000+", label: "Doctors trust MrDocly" },
-  ],
-  quotes: [
+  // Not "join thousands of doctors": there are six, and the live count
+  // rendered directly beneath this line says so. A claim the page disproves
+  // an inch further down is worse than no claim.
+  lede: "Built for clinics that would rather see patients than answer the phone.",
+  /**
+   * Labels only. The numbers are live — doctors rate MrDocly from their
+   * dashboard, and the product publishes the average only once enough of
+   * them have. Hard-coding "4.8/5" and "1,000+" here made two claims nothing
+   * in the system could produce, on the one page whose audience can check.
+   *
+   * A stat the product declines to publish is not rendered at all: no zero,
+   * no placeholder, no "coming soon".
+   */
+  stats: {
+    rating: { label: "Doctor rating", scale: "/5" },
+    doctors: { label: "Doctors trust MrDocly" },
+    // Sits under the rating as its sample size — a score with no count
+    // behind it is the number people rightly discount.
+    ratingCaption: (count) => `From ${count} doctor${count === 1 ? "" : "s"}`,
+  },
+  /**
+   * No `quotes` array any more. This held three invented doctors with stock
+   * portraits — "Dr. Priya Shah, Dermatologist, Ahmedabad" is nobody — on the
+   * one page whose readers can check, for a product whose central claim is
+   * that it verifies people.
+   *
+   * Real quotes now come from PlatformReview rows where the doctor ticked the
+   * consent box, with their own name, specialty, city and photo. Until one
+   * exists the grid renders nothing.
+   */
+  /**
+   * What fills the grid before doctors have opted in — and alongside them
+   * afterwards, until three have.
+   *
+   * Claims about the product, attributed to nobody. That distinction is the
+   * whole design: an invented doctor with a stock portrait is a lie about a
+   * person, while "reminders go out before every appointment" is a statement
+   * about software that either does that or does not. This one does.
+   *
+   * Each line is checkable in the codebase — the reminder sweep, the WhatsApp
+   * booking flow, and the revocable sessions plus audit log.
+   */
+  fallbackCards: [
     {
-      quote:
-        "MrDocly has completely transformed how my clinic operates. I save hours every day and see more patients.",
-      name: "Dr. Priya Shah",
-      role: "Dermatologist, Ahmedabad",
-      avatar: "/images/doctor/avatars/priya-shah.webp",
+      icon: "BellRing",
+      title: "No more no-shows",
+      body: "A WhatsApp reminder goes out before every appointment, without you sending it.",
     },
     {
-      quote: "No more missed appointments. Patients love the WhatsApp experience!",
-      name: "Dr. Amit Verma",
-      role: "Physiotherapist, Surat",
-      avatar: "/images/doctor/avatars/amit-verma.webp",
+      icon: "CalendarCheck",
+      title: "Bookings without the phone",
+      body: "Patients pick a real slot in chat while you are with someone else.",
     },
     {
-      quote: "The dashboard is so easy to use. Everything I need, in one place.",
-      name: "Dr. Neha Desai",
-      role: "Dentist, Vadodara",
-      avatar: "/images/doctor/avatars/neha-desai.webp",
+      icon: "ShieldCheck",
+      title: "Secure and private",
+      body: "Every login is revocable and every action on a patient record is audited.",
     },
   ],
 };
@@ -373,7 +410,7 @@ export const doctorFinalCta = {
   headingLines: ["Ready to grow", "your practice?"],
   lede: "Get started in 2 minutes. No credit card required.",
   primaryCta: { label: "Get started free", href: SIGN_UP },
-  secondaryCta: { label: "Book a demo", href: "#contact" },
+  secondaryCta: { label: "Book a demo", to: "/contact" },
   features: [
     { icon: "whatsapp", title: "Free to start", body: "No hidden charges" },
     // Three, not "37+": the Flow offers exactly English, हिंदी and ગુજરાતી
@@ -390,8 +427,7 @@ export const doctorFooter = {
   links: [
     { label: "Privacy Policy", to: "/privacy" },
     { label: "Terms of Service", to: "/terms" },
-    { label: "Support", href: "#support" },
-    { label: "Contact Us", href: "#contact" },
+    { label: "Contact us", to: "/contact" },
   ],
   madeWith: ["Made with", "for doctors"],
 };

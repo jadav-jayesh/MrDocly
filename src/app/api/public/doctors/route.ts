@@ -1,5 +1,10 @@
 import type { NextRequest } from "next/server";
+import { env } from "@/env";
 import { getVerifiedDoctors, getVerifiedSpecialties } from "@/lib/data/doctors";
+import { getPlatformStats, getPublicTestimonials } from "@/lib/data/platform-reviews";
+import { publishablePlatformStats } from "@/lib/platform-rating";
+import { isUsableWaNumber, normalizeWaNumber } from "@/lib/whatsapp-link";
+import { db } from "@/lib/db";
 import { publicCorsHeaders, publicCorsPreflight } from "@/lib/public-cors";
 
 /**
@@ -74,13 +79,39 @@ export async function GET(request: NextRequest): Promise<Response> {
     // `specialties` is always the full unfiltered set, not the set matching
     // the current filter — the consumer renders it as a filter row, and a
     // row that loses its own options the moment you use one is a dead end.
-    const [doctors, specialties] = await Promise.all([
+    const [doctors, specialties, platformStats, testimonials, settings] = await Promise.all([
       getVerifiedDoctors({ specialty, limit }),
       getVerifiedSpecialties(),
+      getPlatformStats(),
+      getPublicTestimonials(),
+      // The channels a visitor can actually reach a human on. Already public
+      // — the login page renders the same support email to anyone.
+      db.platformSettings.findUnique({
+        where: { id: "default" },
+        select: { supportEmail: true, supportWhatsapp: true },
+      }),
     ]);
 
     return Response.json(
-      { ok: true, count: doctors.length, specialties, doctors },
+      /**
+       * `platform` rides along on this response rather than living at its own
+       * /api/public/stats. A new public route needs its own Nginx location
+       * block (see deploy/nginx-mrdocly.conf, which maps /api/doctors onto
+       * this path) plus a matching dev rewrite in next.config.ts — two
+       * deploy-coupled edits for a handful of integers that every caller of
+       * this endpoint already wants alongside the list.
+       *
+       * Already filtered by `publishablePlatformStats`, so a field that is
+       * null is one there is not yet enough data to state publicly. The raw
+       * numbers never leave the server.
+       */
+      { ok: true, count: doctors.length, specialties, doctors, platform: publishablePlatformStats(platformStats, { minRatings: env.PLATFORM_MIN_RATINGS, minDoctors: env.PLATFORM_MIN_DOCTORS }), testimonials, support: {
+        email: settings?.supportEmail ?? null,
+        // Null unless a real number is configured: PlatformSettings ships
+        // +910000000000, and publishing a wa.me link to it would replace a
+        // dead link with a deader one that looks like it works.
+        whatsapp: isUsableWaNumber(settings?.supportWhatsapp) ? normalizeWaNumber(settings!.supportWhatsapp) : null,
+      } },
       {
         status: 200,
         headers: {

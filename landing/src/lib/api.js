@@ -68,6 +68,19 @@ export function matchSpecialty(symptoms, options) {
  *
  * @param {string} [specialty] exact specialty name; omitted or "all" = every specialty.
  */
+/**
+ * How doctors rate MrDocly, plus the verified-doctor count.
+ *
+ * Same endpoint as `listDoctors` — the product serves these aggregates on the
+ * listing response rather than from a route of their own, because a new
+ * public route costs an Nginx location block and a dev rewrite. `limit=1`
+ * trims the doctor array this caller does not want; the aggregate is computed
+ * across every verified doctor either way.
+ */
+export function platformStats(options) {
+  return request("/api/doctors?limit=1", options);
+}
+
 export function listDoctors(specialty, options) {
   const query = specialty && specialty !== "all" ? `?specialty=${encodeURIComponent(specialty)}` : "";
   return request(`/api/doctors${query}`, options);

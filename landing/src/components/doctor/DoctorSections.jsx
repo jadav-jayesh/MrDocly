@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Globe, Headset, Play, Timer } from "lucide-react";
+import { ArrowRight, BellRing, CalendarCheck, Globe, Headset, Play, ShieldCheck, Timer } from "lucide-react";
 import {
   doctorDashboard,
   doctorFinalCta,
@@ -13,6 +14,7 @@ import { WhatsAppGlyph } from "@/components/layout/WhatsAppGlyph.jsx";
 import { CheckDot, DoctorLogo, Stars } from "./DoctorBrand.jsx";
 import { DashboardMock } from "./DashboardMock.jsx";
 import { HeroVisual } from "./HeroVisual.jsx";
+import { usePlatformStats } from "@/hooks/use-platform-stats.js";
 
 /* ------------------------------------------------------------------ hero */
 
@@ -287,7 +289,22 @@ export function DoctorClosing() {
   );
 }
 
+/**
+ * Doctors vouching for MrDocly, in their own words.
+ *
+ * Every quote is a real PlatformReview whose author ticked the consent box —
+ * name, specialty, city and photo all come from their own verified profile.
+ * The three invented doctors this replaced ("Dr. Priya Shah", stock portrait)
+ * were the least defensible thing on a site that sells verification.
+ *
+ * One fetch feeds both halves: the stats on the left and the quotes on the
+ * right come from the same response, so the section cannot show an average
+ * built from data the quotes contradict.
+ */
 function Testimonials() {
+  const stats = usePlatformStats();
+  const quotes = stats?.testimonials ?? [];
+
   return (
     <section aria-labelledby="doctor-testimonials" className="grid gap-10 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,2fr)] lg:gap-12">
       <div>
@@ -300,54 +317,153 @@ function Testimonials() {
         </h2>
         <p className="doc-lede mt-4 text-[0.9375rem]">{doctorTestimonials.lede}</p>
 
-        <dl className="mt-8 flex gap-10">
-          {doctorTestimonials.stats.map((stat) => (
-            <div key={stat.label}>
-              <dd className="text-[1.75rem] font-extrabold leading-none tracking-[-0.03em] text-[var(--mr-navy)]">
-                {stat.value}
-                {stat.scale ? (
-                  <span className="text-[0.6em] font-bold text-[var(--mr-slate)]">{stat.scale}</span>
-                ) : null}
-              </dd>
-              <dt className="mt-2 text-[0.8125rem] text-[var(--mr-slate)]">{stat.label}</dt>
-              {stat.rating ? (
-                <Stars
-                  count={stat.rating}
-                  label={`Rated ${stat.value} out of 5 by doctors`}
-                  className="mt-1.5 size-[13px]"
-                />
-              ) : null}
-            </div>
-          ))}
-        </dl>
+        <PlatformStats stats={stats} />
       </div>
 
+      {/* Real quotes first, product claims filling whatever is left. A doctor
+          opting in replaces one card rather than adding a fourth, so the grid
+          is always three wide and gets more real as the roster grows. */}
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {doctorTestimonials.quotes.map((item) => (
-          <li key={item.name} className="doc-card flex flex-col p-5">
+        {quotes.map((item) => (
+          <li key={item.id} className="doc-card flex flex-col p-5">
             <QuoteGlyph />
             <blockquote className="mt-3 flex-1 text-[0.9375rem] leading-relaxed text-[var(--mr-slate)]">
               {item.quote}
             </blockquote>
             <figcaption className="mt-6 flex items-center gap-3">
-              <img
-                src={item.avatar}
-                alt=""
-                width={128}
-                height={128}
-                loading="lazy"
-                decoding="async"
-                className="size-10 shrink-0 rounded-full bg-[#EDEFF1] object-cover"
-              />
+              <QuoteAvatar name={item.name} photoUrl={item.photoUrl} />
               <span>
                 <span className="block text-[0.875rem] font-bold text-[var(--mr-navy)]">{item.name}</span>
-                <span className="block text-[0.8125rem] text-[var(--mr-slate)]">{item.role}</span>
+                <span className="block text-[0.8125rem] text-[var(--mr-slate)]">
+                  {[item.specialty, item.city].filter(Boolean).join(", ")}
+                </span>
               </span>
             </figcaption>
           </li>
         ))}
+
+        {doctorTestimonials.fallbackCards.slice(0, Math.max(0, 3 - quotes.length)).map((card) => (
+          <ClaimCard key={card.title} card={card} />
+        ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * The two numbers under the heading, live.
+ *
+ * Each one renders only when the product is willing to publish it — a null
+ * means too few responses to state honestly, and the row simply carries one
+ * stat, or none. That is the deliberate trade: a marketing page that shows
+ * less rather than a page that claims more than it can show.
+ */
+function PlatformStats({ stats }) {
+  const copy = doctorTestimonials.stats;
+
+  const hasRating = typeof stats?.averageRating === "number";
+  const hasDoctors = typeof stats?.doctorCount === "number";
+  if (!hasRating && !hasDoctors) return null;
+
+  return (
+    <dl className="mt-8 flex gap-10">
+      {hasRating ? (
+        <div>
+          <dd className="text-[1.75rem] font-extrabold leading-none tracking-[-0.03em] text-[var(--mr-navy)]">
+            {stats.averageRating.toFixed(1)}
+            <span className="text-[0.6em] font-bold text-[var(--mr-slate)]">{copy.rating.scale}</span>
+          </dd>
+          <dt className="mt-2 text-[0.8125rem] text-[var(--mr-slate)]">{copy.rating.label}</dt>
+          <Stars
+            // Rounded for the glyphs, exact in the label: five outlines cannot
+            // show 4.8, but a screen reader can hear it.
+            count={Math.round(stats.averageRating)}
+            label={`Rated ${stats.averageRating.toFixed(1)} out of 5 by doctors`}
+            className="mt-1.5 size-[13px]"
+          />
+          <p className="mt-1 text-[0.75rem] text-[var(--mr-slate)]">
+            {copy.ratingCaption(stats.ratingCount)}
+          </p>
+        </div>
+      ) : null}
+
+      {hasDoctors ? (
+        <div>
+          <dd className="text-[1.75rem] font-extrabold leading-none tracking-[-0.03em] text-[var(--mr-navy)]">
+            {new Intl.NumberFormat("en-IN").format(stats.doctorCount)}
+          </dd>
+          <dt className="mt-2 text-[0.8125rem] text-[var(--mr-slate)]">{copy.doctors.label}</dt>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
+/**
+ * A quoted doctor's face. Their real uploaded photo when there is one, their
+ * initials when there is not — the same rule the patient-facing doctor cards
+ * follow, and for the same reason: a stock portrait of someone who is not
+ * this doctor is a lie on a page about verification.
+ */
+const CLAIM_ICONS = { BellRing, CalendarCheck, ShieldCheck };
+
+/**
+ * A product claim, holding a slot no doctor has filled yet.
+ *
+ * Deliberately not shaped like a quote: an icon instead of a quotation mark,
+ * a title instead of a name, and no face. A visitor should be able to tell at
+ * a glance that nobody is being quoted here — that legibility is the reason
+ * this is safe to ship where invented testimonials were not.
+ */
+function ClaimCard({ card }) {
+  const Icon = CLAIM_ICONS[card.icon] ?? ShieldCheck;
+
+  return (
+    <li className="doc-card flex flex-col p-5">
+      <span className="grid size-9 place-items-center rounded-full bg-[var(--mr-teal)]/10 text-[var(--mr-teal)]">
+        <Icon className="size-[18px]" strokeWidth={2} aria-hidden />
+      </span>
+      <p className="mt-4 text-[0.9375rem] font-bold text-[var(--mr-navy)]">{card.title}</p>
+      <p className="mt-2 flex-1 text-[0.9375rem] leading-relaxed text-[var(--mr-slate)]">{card.body}</p>
+    </li>
+  );
+}
+
+function QuoteAvatar({ name, photoUrl }) {
+  const [broken, setBroken] = useState(false);
+
+  if (photoUrl && !broken) {
+    return (
+      <img
+        src={photoUrl}
+        alt=""
+        width={128}
+        height={128}
+        loading="lazy"
+        decoding="async"
+        onError={() => setBroken(true)}
+        className="size-10 shrink-0 rounded-full bg-[#EDEFF1] object-cover"
+      />
+    );
+  }
+
+  const initials = String(name ?? "")
+    .replace(/^(dr\.?|prof\.?)\s+/i, "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <span
+      aria-hidden
+      className="grid size-10 shrink-0 place-items-center rounded-full bg-[#EDEFF1] text-[0.8125rem] font-bold text-[var(--mr-navy)]"
+    >
+      {initials || "MD"}
+    </span>
   );
 }
 
@@ -390,9 +506,11 @@ function FinalCta() {
             <WhatsAppGlyph className="size-[18px]" />
             {doctorFinalCta.primaryCta.label}
           </a>
-          <a href={doctorFinalCta.secondaryCta.href} className="doc-btn doc-btn-outline px-4">
+          {/* A router Link now, not an anchor: this pointed at #contact, an
+              id no page defined, so the button did nothing at all. */}
+          <Link to={doctorFinalCta.secondaryCta.to} className="doc-btn doc-btn-outline px-4">
             {doctorFinalCta.secondaryCta.label}
-          </a>
+          </Link>
         </div>
       </div>
 
