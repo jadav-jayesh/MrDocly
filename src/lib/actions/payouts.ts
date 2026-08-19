@@ -73,9 +73,6 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
     accountNumber: data.method === "bank" ? data.accountNumber : null,
     ifsc: data.method === "bank" ? data.ifsc : null,
     upiVpa: data.method === "upi" ? data.upiVpa : null,
-    status: "unverified",
-    verifiedAt: null,
-    verifiedById: null,
   };
 
   await db.$transaction(async (tx) => {
@@ -85,8 +82,33 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
     const existingCount = await tx.doctorPayoutAccount.count({ where: { doctorId: user.doctorId } });
     const existing = await tx.doctorPayoutAccount.findUnique({
       where: { doctorId_method: { doctorId: user.doctorId, method: data.method } },
-      select: { isPrimary: true },
+      select: { isPrimary: true, accountHolderName: true, accountNumber: true, ifsc: true, upiVpa: true },
     });
+
+    /**
+     * Approval describes a set of values, so it survives exactly as long as
+     * those values do.
+     *
+     * Changing any of them must drop the account back to "unverified" — the
+     * whole point is that a swapped account can't inherit an approval given
+     * for a different one. But pressing Update without editing anything
+     * changes nothing, and revoking a verified doctor's approval for that
+     * costs them their next payout while proving nothing: the admin already
+     * approved these exact values.
+     *
+     * Compared field by field against what is stored rather than trusting the
+     * client to say whether it edited anything. All four fields count —
+     * accountHolderName included, because that is what the admin name-matched
+     * against when they approved.
+     */
+    const unchanged =
+      !!existing &&
+      existing.accountHolderName === account.accountHolderName &&
+      existing.accountNumber === account.accountNumber &&
+      existing.ifsc === account.ifsc &&
+      existing.upiVpa === account.upiVpa;
+
+    const verification = unchanged ? {} : { status: "unverified", verifiedAt: null, verifiedById: null, rejectionReason: null };
 
     await tx.doctorPayoutAccount.upsert({
       where: { doctorId_method: { doctorId: user.doctorId, method: data.method } },
@@ -94,11 +116,12 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
         doctorId: user.doctorId,
         method: data.method,
         isPrimary: existingCount === 0,
+        status: "unverified",
         ...account,
       },
       // isPrimary is left alone on update — editing your bank details is not
       // a statement about where the money should go.
-      update: { ...account, isPrimary: existing?.isPrimary ?? false },
+      update: { ...account, ...verification, isPrimary: existing?.isPrimary ?? false },
     });
   });
 
@@ -114,6 +137,9 @@ export async function savePayoutAccountAction(input: unknown): Promise<ActionRes
   });
 
   revalidatePath("/dashboard/earnings");
+  // The admin payouts page lists verification status; a save that resets it
+  // must not leave that list showing the old one.
+  revalidatePath("/admin/payouts");
   return { success: true };
 }
 

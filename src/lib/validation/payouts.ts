@@ -22,7 +22,10 @@ export const payoutAccountSchema = z
     method: z.enum(PAYOUT_METHODS),
     accountHolderName: z.string().trim().min(2, "Enter the name on the account").max(120),
     accountNumber: z.string().trim().max(34).optional().default(""),
-    ifsc: z.string().trim().toUpperCase().max(11).optional().default(""),
+    // Length capped with a written message, not zod's default: an IFSC is
+    // exactly 11 characters, and "String must contain at most 11 character(s)"
+    // is the only line in this form that reads like a stack trace.
+    ifsc: z.string().trim().toUpperCase().max(11, "An IFSC is exactly 11 characters").optional().default(""),
     upiVpa: z.string().trim().toLowerCase().max(80).optional().default(""),
     /**
      * Typed a second time, and compared below.

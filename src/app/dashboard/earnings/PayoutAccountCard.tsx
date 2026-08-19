@@ -65,8 +65,18 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPending, startTransition] = useTransition();
-  const [branch, setBranch] = useState<{ bank: string; branch: string; city: string } | null>(null);
-  const [resolving, setResolving] = useState(false);
+  /**
+   * Four states, not a nullable branch: "we haven't looked" and "we looked and
+   * found nothing" are different answers, and collapsing them into null meant
+   * a wrong IFSC rendered exactly like an empty field — silence, which reads
+   * as approval.
+   */
+  const [lookup, setLookup] = useState<
+    | { state: "idle" }
+    | { state: "resolving" }
+    | { state: "found"; branch: { bank: string; branch: string; city: string } }
+    | { state: "unresolved" }
+  >({ state: "idle" });
   const { push } = useToast();
 
   /**
@@ -76,19 +86,26 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
    */
   const resolveIfsc = () => {
     const ifsc = current.ifsc.trim().toUpperCase();
+    // A half-typed IFSC is not a wrong one. Staying quiet here leaves the
+    // field's own "Enter a valid IFSC" error to speak on save.
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
-      setBranch(null);
+      setLookup({ state: "idle" });
       return;
     }
-    setResolving(true);
-    lookupIfscAction(ifsc)
-      .then(setBranch)
-      .finally(() => setResolving(false));
+    setLookup({ state: "resolving" });
+    lookupIfscAction(ifsc).then((branch) =>
+      setLookup(branch ? { state: "found", branch } : { state: "unresolved" }),
+    );
   };
 
   const current = values[method];
-  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setValues((all) => ({ ...all, [method]: { ...all[method], [key]: e.target.value } }));
+    // An error describes the value that was submitted, not the one being typed
+    // now. Without this it survives until the next save, so a field could show
+    // a stale red error and a fresh green branch hint at the same time.
+    setErrors((all) => (all[key] ? { ...all, [key]: "" } : all));
+  };
 
   const switchTo = (next: "bank" | "upi") => {
     setMethod(next);
@@ -294,9 +311,18 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
                 <Input
                   id="ifsc"
                   placeholder="HDFC0001234"
+                  // An IFSC is exactly 11 characters, so a 12th is never a
+                  // value worth accepting and then complaining about.
+                  maxLength={11}
                   className="uppercase"
                   value={current.ifsc}
-                  onChange={set("ifsc")}
+                  onChange={(event) => {
+                    // A resolved branch belongs to the code that was typed.
+                    // Leaving it on screen while the code changes underneath
+                    // shows the doctor a branch for an IFSC they no longer have.
+                    setLookup({ state: "idle" });
+                    set("ifsc")(event);
+                  }}
                   onBlur={resolveIfsc}
                   aria-invalid={!!errors.ifsc}
                 />
@@ -305,17 +331,30 @@ export function PayoutAccountCard({ accounts }: { accounts: Account[] }) {
                     IFSC directory). Shown to the doctor BEFORE they save,
                     because they are the only person who knows whether
                     "HDFC Bank, Andheri West" is their branch. */}
-                {branch ? (
+                {lookup.state === "found" ? (
                   <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-success">
                     <CircleCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     <span>
-                      {branch.bank}
-                      {branch.branch ? ` · ${branch.branch}` : ""}
-                      {branch.city ? `, ${branch.city}` : ""}
+                      {lookup.branch.bank}
+                      {lookup.branch.branch ? ` · ${lookup.branch.branch}` : ""}
+                      {lookup.branch.city ? `, ${lookup.branch.city}` : ""}
                     </span>
                   </p>
-                ) : resolving ? (
+                ) : lookup.state === "resolving" ? (
                   <p className="mt-1.5 text-[12.5px] text-ink-muted">Looking up the branch…</p>
+                ) : lookup.state === "unresolved" ? (
+                  /* Warning, not an error, and it does not block saving. The
+                     lookup returns nothing both when the code is absent from
+                     the directory AND when the directory is unreachable, and
+                     those are indistinguishable from here — so the wording
+                     must not accuse a correct IFSC of being wrong. */
+                  <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-warning">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>
+                      Couldn&apos;t find this code in the bank directory. Check it against your passbook or
+                      cheque — you can still save it.
+                    </span>
+                  </p>
                 ) : null}
               </div>
             </>
