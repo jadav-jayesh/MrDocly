@@ -108,7 +108,11 @@ export function AuthSplit({
               // in the app that needs it the other way round.
               style={{ filter: "brightness(0) invert(1)" }}
             />
-            <span className="text-[12.5px] text-white/60">Your clinic, run from WhatsApp.</span>
+            {/* Names the job that disappears rather than the channel used, and
+                deliberately does not overlap the /login headline below it
+                ("Everything after the booking happens here") — front desk in
+                WhatsApp, everything after it in this panel. */}
+            <span className="text-[12.5px] text-white/60">Your front desk, on WhatsApp.</span>
           </Link>
 
           <div className="mt-auto pt-12">

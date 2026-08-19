@@ -21,6 +21,9 @@ const DoctorLanding = lazy(() => import("@/pages/DoctorLanding.jsx"));
 // Lazy for the same reason as the doctor page: most visitors book straight
 // from the homepage and never open the full directory.
 const DoctorsDirectory = lazy(() => import("@/pages/DoctorsDirectory.jsx"));
+// Same reasoning again: a single doctor's profile is only reached by clicking
+// a card, so it should not weigh down the first load.
+const DoctorProfile = lazy(() => import("@/pages/DoctorProfile.jsx"));
 // Legal pages: rarely opened, so they should not sit in the bundle every
 // visitor downloads to book an appointment.
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy.jsx"));
@@ -53,6 +56,14 @@ export default function App() {
           element={
             <Suspense fallback={<RouteFallback />}>
               <DoctorsDirectory />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/doctors/:id"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <DoctorProfile />
             </Suspense>
           }
         />
